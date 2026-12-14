@@ -315,7 +315,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                     className="w-16 h-16 rounded-xl object-cover bg-slate-100 border border-slate-100 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
+                    <div className="flex items-center justify-between text-xs text-slate-500 mb-0.5">
                       <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
                         {product.category}
                       </span>
@@ -325,7 +325,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       {product.name}
                     </h4>
                     {product.nameEn && (
-                      <p className="text-[11px] text-slate-400 font-mono truncate">
+                      <p className="text-xs text-slate-500 font-mono truncate">
                         {product.nameEn}
                       </p>
                     )}
@@ -335,20 +335,20 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                 {/* الأسعار والمخزون */}
                 <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl text-xs mb-3">
                   <div>
-                    <span className="text-slate-400 text-[10px] block font-bold">سعر البيع</span>
+                    <span className="text-slate-500 text-[11px] block font-bold">سعر البيع</span>
                     <strong className="text-slate-900 font-black">{formatCurrency(price)}</strong>
                     {product.salePrice && (
-                      <span className="text-[10px] text-slate-400 line-through mr-1">{formatCurrency(product.price)}</span>
+                      <span className="text-[11px] text-slate-500 line-through mr-1">{formatCurrency(product.price)}</span>
                     )}
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] block font-bold">رصيد المخزون</span>
+                    <span className="text-slate-500 text-[11px] block font-bold">رصيد المخزون</span>
                     <span className={`font-black font-mono ${
                       isOutOfStock ? 'text-rose-600' : isLowStock ? 'text-amber-600' : 'text-slate-800'
                     }`}>
                       {product.stock} قطعة
                     </span>
-                    <span className="text-[10px] text-slate-400 mr-1">(الحد {product.lowStockThreshold})</span>
+                    <span className="text-[11px] text-slate-500 mr-1">(الحد {product.lowStockThreshold})</span>
                   </div>
                 </div>
               </div>
@@ -389,7 +389,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                   <h3 className="font-black text-slate-900 text-base">
                     {editingProduct ? 'تعديل بيانات المنتج' : 'إضافة / طرح منتج جديد في المتجر'}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm text-slate-600">
                     {editingProduct ? `تحديث كود ${editingProduct.sku}` : 'أدخل بيانات المنتج، ارفع صورته من جهازك، وحدد المخزون'}
                   </p>
                 </div>
@@ -407,7 +407,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
               {/* الأسماء */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-sm font-bold text-slate-800 mb-1">
                     اسم المنتج (بالعربية) *
                   </label>
                   <input
@@ -417,11 +417,11 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                     placeholder="مثال: دهن عود هندي فاخر معتق"
                     value={formData.name}
                     onChange={handleChange}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-sm font-bold text-slate-800 mb-1">
                     الاسم بالإنجليزية (اختياري)
                   </label>
                   <input
@@ -430,7 +430,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                     placeholder="e.g. Royal Aged Indian Oud"
                     value={formData.nameEn}
                     onChange={handleChange}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-left focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono text-left focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                   />
                 </div>
               </div>
@@ -438,7 +438,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
               {/* القسم وكود SKU */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-sm font-bold text-slate-800 mb-1">
                     القسم / الفئة *
                   </label>
                   {isNewCategoryMode ? (
@@ -455,13 +455,13 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                           }
                         }}
                         placeholder="اكتب اسم القسم / الفئة الجديدة..."
-                        className="w-full px-3 py-2 bg-slate-50 border border-emerald-300 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                        className="w-full px-3 py-2 bg-slate-50 border border-emerald-300 rounded-xl text-sm font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                       />
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={handleAddNewCategory}
-                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors cursor-pointer"
                         >
                           إضافة القسم
                         </button>
@@ -471,7 +471,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                             setIsNewCategoryMode(false);
                             setNewCategoryName('');
                           }}
-                          className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-bold hover:bg-slate-50 transition-colors cursor-pointer"
                         >
                           إلغاء
                         </button>
@@ -507,7 +507,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-sm font-bold text-slate-800 mb-1">
                     كود المنتج SKU
                   </label>
                   <input
@@ -524,12 +524,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
               {/* قسم صورة المنتج: رفع من الجهاز (الخيار الأساسي) */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black text-slate-800">
+                  <label className="block text-sm font-black text-slate-900">
                     صورة المنتج *
                   </label>
 
                   {/* أزرار التبديل بين المصادر */}
-                  <div className="flex bg-slate-200/80 p-0.5 rounded-lg text-[11px] font-bold">
+                  <div className="flex bg-slate-200/80 p-0.5 rounded-lg text-xs font-bold">
                     <button
                       type="button"
                       onClick={() => setImageSourceMode('device')}
@@ -591,12 +591,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                             className="w-14 h-14 rounded-lg object-cover border border-slate-200 shadow-inner bg-slate-50 shrink-0"
                           />
                           <div>
-                            <span className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                            <span className="text-sm font-bold text-emerald-800 flex items-center gap-1">
                               <Check className="w-3.5 h-3.5 text-emerald-600" />
                               <span>تم تحديد الصورة من جهازك بنجاح</span>
                             </span>
                             {uploadedFileName && (
-                              <p className="text-[11px] text-slate-500 font-mono mt-0.5 truncate max-w-xs">
+                              <p className="text-xs text-slate-500 font-mono mt-0.5 truncate max-w-xs">
                                 {uploadedFileName}
                               </p>
                             )}
@@ -648,7 +648,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                         <h4 className="font-bold text-slate-800 text-sm mb-0.5">
                           {isUploadingImage ? 'جاري قراءة ورفع الصورة...' : 'اضغط هنا لاختيار صورة من جهازك'}
                         </h4>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm text-slate-500">
                           أو اسحب ملف الصورة وأفلته داخل هذا المربع (JPG, PNG, WEBP)
                         </p>
                       </div>
@@ -659,7 +659,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                 {/* الخيار 2: المعرض المسبق */}
                 {imageSourceMode === 'presets' && (
                   <div className="border border-slate-200 rounded-xl p-3 bg-white">
-                    <span className="text-[11px] font-bold text-slate-500 block mb-2">
+                    <span className="text-xs font-bold text-slate-600 block mb-2">
                       اختر من المعرض الفاخر بنقرة واحدة:
                     </span>
                     <div className="flex flex-wrap gap-1.5 mb-2">
@@ -668,7 +668,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                           key={cat.category}
                           type="button"
                           onClick={() => setSelectedPresetTab(cat.category)}
-                          className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                          className={`px-2 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
                             selectedPresetTab === cat.category
                               ? 'bg-emerald-600 text-white'
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -708,7 +708,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       placeholder="https://example.com/image.jpg"
                       value={formData.image}
                       onChange={handleChange}
-                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-left focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-mono text-left focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                     />
                     {formData.image && (
                       <img
@@ -723,12 +723,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
 
               {/* التسعير وإعدادات تتبع المخزون */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
-                <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider block">
+                <span className="text-sm font-black text-slate-700 uppercase tracking-wider block">
                   إعدادات التسعير وحساب أصول المخزون
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       سعر البيع الأساسي (ج.م) *
                     </label>
                     <input
@@ -740,12 +740,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       placeholder="1450"
                       value={formData.price}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-black text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-black text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       سعر التخفيض (ج.م)
                     </label>
                     <input
@@ -756,12 +756,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       placeholder="1250"
                       value={formData.salePrice}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-black text-rose-600 text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-black text-rose-600 text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       سعر التكلفة (ج.م)
                     </label>
                     <input
@@ -772,12 +772,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       placeholder="600"
                       value={formData.costPrice}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-medium text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       كمية المخزون (قطع) *
                     </label>
                     <input
@@ -788,14 +788,14 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       placeholder="20"
                       value={formData.stock}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-black text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-black text-left font-mono focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       حد تنبيه نقص المخزون (بالقطع)
                     </label>
                     <input
@@ -804,22 +804,22 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       name="lowStockThreshold"
                       value={formData.lowStockThreshold}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-mono text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">
+                    <span className="text-xs text-slate-500 mt-0.5 block">
                       سيتم إطلاق تنبيه عندما يصل رصيد المنتج لهذا العدد أو أقل.
                     </span>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-sm font-bold text-slate-800 mb-1">
                       حالة المنتج في المتجر
                     </label>
                     <select
                       name="status"
                       value={formData.status}
                       onChange={handleChange}
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     >
                       <option value="active">نشط ومعروض للزبائن</option>
                       <option value="draft">مسودة / مخفي مؤقتاً</option>
@@ -830,7 +830,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
 
               {/* الوصف */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-sm font-bold text-slate-800 mb-1">
                   الوصف والمواصفات
                 </label>
                 <textarea
@@ -839,7 +839,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                   placeholder="اكتب مواصفات المنتج، الخامة، بلد المنشأ، أو تعليمات الاستخدام..."
                   value={formData.description}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 leading-relaxed"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 leading-relaxed"
                 />
               </div>
 
@@ -848,14 +848,14 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition cursor-pointer"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting || isUploadingImage}
-                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>{isSubmitting ? 'جاري الحفظ...' : editingProduct ? 'حفظ التعديلات' : 'نشر المنتج في المتجر'}</span>
