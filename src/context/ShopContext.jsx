@@ -494,6 +494,8 @@ export function ShopProvider({ children }) {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'فشل حذف المنتج');
+      // Remove it from local state immediately so the UI updates without waiting for the refetch
+      setProducts(prev => prev.filter(p => p.id !== id));
       await refreshAll();
       return true;
     } catch (err) {

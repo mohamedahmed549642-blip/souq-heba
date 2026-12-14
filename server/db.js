@@ -70,18 +70,16 @@ class StoreDatabase {
     if (!firestoreDb) return;
     try {
       // 1. Sync Orders from Cloud Firestore
+      // (always overwrite — Firestore is the source of truth, including when empty,
+      //  otherwise deletions made on another lambda instance would never clear)
       const ordersRef = collection(firestoreDb, 'orders');
       const oSnap = await getDocs(query(ordersRef, orderBy('createdAt', 'desc')));
-      if (!oSnap.empty) {
-        this.data.orders = oSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      }
+      this.data.orders = oSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
       // 2. Sync Products from Cloud Firestore
       const productsRef = collection(firestoreDb, 'products');
       const pSnap = await getDocs(productsRef);
-      if (!pSnap.empty) {
-        this.data.products = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      }
+      this.data.products = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
       // 3. Sync Settings from Cloud Firestore
       const settingsDoc = await getDoc(doc(firestoreDb, 'settings', 'admin'));
