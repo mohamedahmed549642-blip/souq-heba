@@ -20,11 +20,15 @@ import { formatCurrency } from '../../utils/format';
 import { uploadImageToFirebase } from '../../firebase';
 
 export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
-  const { products, addProduct, updateProduct, deleteProduct } = useShop();
+  const { products, categories, addCategory, addProduct, updateProduct, deleteProduct } = useShop();
 
   const [editingProduct, setEditingProduct] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // New category creation state (inside product form)
+  const [isNewCategoryMode, setIsNewCategoryMode] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   // Image source mode: 'device' (default!) | 'presets' | 'url'
   const [imageSourceMode, setImageSourceMode] = useState('device');
@@ -101,6 +105,16 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  // Create a new section / category from the product form
+  const handleAddNewCategory = async () => {
+    const created = await addCategory(newCategoryName);
+    if (created) {
+      setFormData(prev => ({ ...prev, category: created }));
+      setIsNewCategoryMode(false);
+      setNewCategoryName('');
+    }
   };
 
   // Process file upload from device
@@ -427,19 +441,70 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     القسم / الفئة *
                   </label>
-                  <select
-                    name="category"
-                    value={formData.category}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
-                  >
-                    <option value="عطور وعود">عطور وعود</option>
-                    <option value="أزياء وعبايات">أزياء وعبايات</option>
-                    <option value="إلكترونيات">إلكترونيات</option>
-                    <option value="قهوة ومأكولات فاخرة">قهوة ومأكولات فاخرة</option>
-                    <option value="ديكور ومنزل">ديكور ومنزل</option>
-                    <option value="مجوهرات وإكسسوارات">مجوهرات وإكسسوارات</option>
-                  </select>
+                  {isNewCategoryMode ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNewCategory();
+                          }
+                        }}
+                        placeholder="اكتب اسم القسم / الفئة الجديدة..."
+                        className="w-full px-3 py-2 bg-slate-50 border border-emerald-300 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleAddNewCategory}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          إضافة القسم
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsNewCategoryMode(false);
+                            setNewCategoryName('');
+                          }}
+                          className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <select
+                      name="category"
+                      value={formData.category}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW__') {
+                          setIsNewCategoryMode(true);
+                          setNewCategoryName('');
+                          return;
+                        }
+                        handleChange(e);
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    >
+                      {(() => {
+                        const selectableCategories = categories.filter(
+                          cat => cat !== 'الكل' && !cat.includes('العروض')
+                        );
+                        const formCategories = selectableCategories.includes(formData.category)
+                          ? selectableCategories
+                          : [formData.category, ...selectableCategories];
+                        return formCategories.map(cat => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ));
+                      })()}
+                      <option value="__ADD_NEW__">➕ إضافة قسم / فئة جديدة...</option>
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">

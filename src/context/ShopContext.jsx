@@ -290,6 +290,46 @@ export function ShopProvider({ children }) {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch('/api/categories');
+      if (!res.ok) throw new Error('فشل جلب الأقسام');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.categories)) {
+        const realCategories = data.categories.filter(c => c !== 'جميع الأقسام' && c !== 'الكل');
+        setCategories(['الكل', '🔥 العروض والتخفيضات', ...realCategories]);
+      }
+    } catch (err) {
+      console.warn('API categories error', err);
+    }
+  };
+
+  const addCategory = async (name) => {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) {
+      alert('يرجى إدخال اسم القسم / الفئة الجديدة.');
+      return null;
+    }
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'فشل إضافة القسم / الفئة الجديدة.');
+      }
+      console.log('Category created on server:', data.category);
+      setCategories(prev => prev.includes(data.category) ? prev : [...prev, data.category]);
+      return data.category;
+    } catch (err) {
+      console.error('Add category error:', err);
+      alert(err.message);
+      return null;
+    }
+  };
+
   const refreshAll = async () => {
     setLoading(true);
     await Promise.allSettled([
@@ -302,8 +342,9 @@ export function ShopProvider({ children }) {
   };
 
   useEffect(() => {
-    // Always fetch products for all visitors
+    // Always fetch products and categories for all visitors
     fetchProducts();
+    fetchCategories();
 
     // STRICT PRIVACY & ISOLATION: Only poll orders & stats if on Admin Route and Authenticated
     if (isAdminRoute && isAdminAuthenticated) {

@@ -13,7 +13,7 @@ import {
   query,
   orderBy
 } from 'firebase/firestore';
-import { DEFAULT_PRODUCTS } from './data/defaultProducts.js';
+import { DEFAULT_PRODUCTS, CATEGORIES } from './data/defaultProducts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -156,7 +156,8 @@ function getInitialData() {
       telegramChatId: "",
       notifyOnNewOrder: true,
       enableSoundAlerts: true
-    }
+    },
+    categories: CATEGORIES.filter(c => c !== 'جميع الأقسام')
   };
 }
 
@@ -188,6 +189,12 @@ class StoreDatabase {
       const settingsDoc = await getDoc(doc(firestoreDb, 'settings', 'admin'));
       if (settingsDoc.exists()) {
         this.data.settings = { ...this.data.settings, ...settingsDoc.data() };
+      }
+
+      // 4. Sync Categories from Cloud Firestore
+      const categoriesDoc = await getDoc(doc(firestoreDb, 'categories', 'list'));
+      if (categoriesDoc.exists() && Array.isArray(categoriesDoc.data().items)) {
+        this.data.categories = categoriesDoc.data().items;
       }
 
       this.lastSync = Date.now();
@@ -648,6 +655,41 @@ class StoreDatabase {
       }
     }
     return this.data.settings;
+  }
+
+  // --- CATEGORIES (dynamic sections / أقسام) ---
+  async getCategories() {
+    await this.ensureSync();
+    if (!Array.isArray(this.data.categories) || this.data.categories.length === 0) {
+      this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
+    }
+    return this.data.categories;
+  }
+
+  async addCategory(name) {
+    await this.ensureSync();
+    const trimmed = String(name || '').trim();
+    if (!trimmed) {
+      throw new Error('يرجى إدخال اسم القسم / الفئة الجديدة.');
+    }
+    if (!Array.isArray(this.data.categories) || this.data.categories.length === 0) {
+      this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
+    }
+    const exists = this.data.categories.some(c => c.toLowerCase() === trimmed.toLowerCase());
+    if (exists) {
+      throw new Error(`القسم / الفئة "${trimmed}" موجود بالفعل.`);
+    }
+    this.data.categories.push(trimmed);
+    this.write(this.data);
+    if (firestoreDb) {
+      try {
+        await setDoc(doc(firestoreDb, 'categories', 'list'), { items: this.data.categories });
+      } catch (err) {
+        console.warn("Could not save categories to Firestore:", err.message);
+      }
+    }
+    console.log("Category created:", trimmed);
+    return trimmed;
   }
 }
 

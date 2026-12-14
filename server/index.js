@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { db } from './db.js';
-import { CATEGORIES } from './data/defaultProducts.js';
+
 import { sendAdminOrderNotifications } from './notifications.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -137,9 +137,30 @@ app.get('/api/products', async (req, res) => {
   }
 });
 
-// GET /api/categories
-app.get('/api/categories', (req, res) => {
-  res.json({ success: true, categories: CATEGORIES });
+// GET /api/categories (dynamic: seeded defaults + admin-created categories)
+app.get('/api/categories', async (req, res) => {
+  try {
+    const categories = await db.getCategories();
+    res.json({ success: true, categories: ['جميع الأقسام', ...categories] });
+  } catch (err) {
+    console.error("GET /api/categories error:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/categories (Admin creates a new section / category)
+app.post('/api/categories', async (req, res) => {
+  try {
+    const { name } = req.body || {};
+    console.log("POST /api/categories: creating category:", name);
+    const category = await db.addCategory(name);
+    const categories = await db.getCategories();
+    res.status(201).json({ success: true, category, categories: ['جميع الأقسام', ...categories] });
+  } catch (err) {
+    console.error("POST /api/categories error:", err.message);
+    const isValidationError = err.message.includes('يرجى إدخال') || err.message.includes('موجود بالفعل');
+    res.status(isValidationError ? 400 : 500).json({ success: false, error: err.message });
+  }
 });
 
 // GET /api/products/:id
