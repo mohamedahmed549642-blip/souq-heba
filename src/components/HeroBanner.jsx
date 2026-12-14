@@ -55,8 +55,7 @@ export default function HeroBanner() {
         {/* الشريط السفلي النقطي */}
         <div className="flex items-center justify-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-bold text-slate-500 tracking-wider mt-2 select-none">
           <span className="w-1.5 h-1.5 rounded-full bg-orange-500/70 inline-block" />
-          <span>كود خصم 10%: HEBA10</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-orange-500/70 inline-block" />
+
           <span>دفع كاش عند الاستلام</span>
           <span className="w-1.5 h-1.5 rounded-full bg-orange-500/70 inline-block" />
         </div>
