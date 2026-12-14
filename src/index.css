@@ -34,3 +34,14 @@
 .arabic-text {
   font-family: 'Tajawal', system-ui, sans-serif;
 }
+/* Force high-contrast typed text in all form fields.
+   Without an explicit color, inputs inherit from ancestors and some
+   browsers' auto-dark mode washes the text out to near-invisible. */
+input, textarea, select {
+  color: #0f172a; /* slate-900 */
+}
+
+input::placeholder, textarea::placeholder {
+  color: #64748b; /* slate-500 */
+  opacity: 1;
+}
