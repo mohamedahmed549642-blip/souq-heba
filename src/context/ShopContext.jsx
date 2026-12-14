@@ -727,6 +727,8 @@ export function ShopProvider({ children }) {
         removeFromCart,
         clearCart,
         placeOrder,
+        addCategory,
+        fetchCategories,
         addProduct,
         updateProduct,
         deleteProduct,
