@@ -142,8 +142,13 @@ export function ShopProvider({ children }) {
       if (!res.ok) throw new Error('فشل جلب المنتجات');
       const data = await res.json();
       setProducts(data.products || []);
+      console.log('Products loaded:', (data.products || []).length);
     } catch (err) {
       console.warn("API unavailable, fallback", err);
+    } finally {
+      // CRITICAL: always clear the storefront loading state,
+      // otherwise the products grid stays on the spinner forever
+      setLoading(false);
     }
   };
 

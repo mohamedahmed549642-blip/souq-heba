@@ -123,9 +123,9 @@ export default function Storefront() {
 
       {/* شبكة المنتجات (عمودين متناسقين في الهواتف الذكية) */}
       {loading ? (
-        <div className="py-20 text-center text-slate-400">
-          <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-600" />
-          <p className="text-xs font-bold">جاري تحميل منتجات سوق هبة...</p>
+        <div className="py-20 text-center">
+          <RefreshCw className="w-10 h-10 animate-spin mx-auto mb-3 text-emerald-600" />
+          <p className="text-base font-bold text-slate-700">جاري تحميل منتجات سوق هبة...</p>
         </div>
       ) : filteredProducts.length === 0 ? (
         <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-8 sm:p-12 text-center text-slate-500 max-w-lg mx-auto my-8">
