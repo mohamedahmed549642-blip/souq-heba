@@ -94,6 +94,9 @@ ui-debug.log*
 server/uploads/*
 !server/uploads/.gitkeep
 
+# Server runtime data (regenerated automatically; Firestore is source of truth in prod)
+server/data/store.json
+
 # OS files
 .DS_Store
 Thumbs.db
