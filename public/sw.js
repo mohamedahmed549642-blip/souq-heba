@@ -2,7 +2,7 @@
  * Souq Heba Service Worker - Progressive Web App (PWA) & Push Notifications
  */
 
-const CACHE_NAME = 'souq-heba-admin-v2';
+const CACHE_NAME = 'souq-heba-admin-v3';
 const STATIC_ASSETS = [
   '/',
   '/admin',
@@ -31,7 +31,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch: Network-first for dynamic API routes, cache-first for static assets
+// Fetch: Network-first for pages (so users always get the latest deployed app),
+// cache-first for immutable static assets, never cache API calls
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -40,6 +41,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isPageRequest =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/admin' ||
+    url.pathname === '/index.html';
+
+  // Pages: network-first, fall back to cache only when offline
+  if (isPageRequest) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.match(event.request).then((cached) => cached || caches.match('/'))
+        )
+    );
+    return;
+  }
+
+  // Static assets (hashed bundles are immutable): cache-first
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ShoppingBag, Search, MessageCircle, X, Tag, Check } from 'lucide-react';
+import React from 'react';
+import { ShoppingBag, Search, MessageCircle, X } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -12,51 +12,13 @@ export default function Navbar() {
     setSearchQuery
   } = useShop();
 
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyCode = () => {
-    try {
-      if (navigator?.clipboard?.writeText) {
-        navigator.clipboard.writeText('HEBA10');
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      }
-    } catch (e) {
-      console.warn("Clipboard access error:", e);
-    }
-  };
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-sm transition-all" dir="rtl">
       {/* شريط الإعلانات العلوي بألوان الهوية البصرية (كحلي ملكي + برتقالي نشط) */}
       <div className="bg-gradient-to-r from-slate-950 via-[#0c2340] to-orange-600 text-white py-1.5 px-2.5 sm:px-4 font-medium border-b border-white/10">
-        {/* للهواتف المحمولة: تصميم متجاوب 100% يضمن ظهور كود الخصم والشحن والواتساب بوضوح تام وبدون أي اقتصاص */}
+        {/* للهواتف المحمولة: تصميم متجاوب 100% يضمن ظهور الشحن والواتساب بوضوح تام وبدون أي اقتصاص */}
         <div className="flex sm:hidden items-center justify-between gap-1.5 w-full text-[11px]">
-          {/* كود الخصم البارز القابل للنسخ بنقرة واحدة */}
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-black text-[10px] shadow-sm transition active:scale-95 shrink-0 cursor-pointer ${
-              copied
-                ? 'bg-emerald-500 text-white'
-                : 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950'
-            }`}
-            title="اضغط لنسخ كود الخصم"
-          >
-            {copied ? (
-              <>
-                <Check className="w-2.5 h-2.5" />
-                <span>تم نسخ HEBA10 ✓</span>
-              </>
-            ) : (
-              <>
-                <Tag className="w-2.5 h-2.5" />
-                <span>كود: <strong className="font-mono">HEBA10</strong></span>
-                <span className="text-[9px] bg-black/15 px-1 rounded font-bold">خصم 10%</span>
-              </>
-            )}
-          </button>
-
           {/* ميزة الشحن المجاني */}
           <div className="flex items-center gap-1 text-[10.5px] font-bold text-white shrink-0">
             <span>🚚 شحن مجاني</span>
@@ -82,31 +44,8 @@ export default function Navbar() {
               عرض حصري
             </span>
             <span className="font-medium text-slate-100">
-              🚚 شحن وتوصيل مجاني لكافة محافظات مصر! كود الخصم:
+              🚚 شحن وتوصيل مجاني لكافة محافظات مصر!
             </span>
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-black text-xs shadow-sm transition active:scale-95 cursor-pointer ${
-                copied
-                  ? 'bg-emerald-500 text-white'
-                  : 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950'
-              }`}
-              title="اضغط لنسخ الكود"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3 h-3" />
-                  <span>تم نسخ الكود HEBA10 ✓</span>
-                </>
-              ) : (
-                <>
-                  <Tag className="w-3 h-3" />
-                  <span className="font-mono font-black">HEBA10</span>
-                  <span className="text-[10px] font-bold text-amber-950 bg-black/10 px-1.5 rounded">خصم 10% فوري</span>
-                </>
-              )}
-            </button>
           </div>
 
           <div className="flex items-center gap-4">

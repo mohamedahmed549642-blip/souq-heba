@@ -84,12 +84,11 @@ export default function ProductModal() {
 
         {/* تفاصيل المنتج */}
         <div className="md:w-1/2 p-4 sm:p-8 flex flex-col overflow-y-auto text-right">
-          {/* القسم وكود SKU */}
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+          {/* القسم */}
+          <div className="flex items-center text-xs text-slate-500 mb-2">
             <span className="bg-orange-50 text-orange-900 border border-orange-200/80 font-bold px-2.5 py-1 rounded-lg">
               {product.category}
             </span>
-            <span className="font-mono text-slate-400">كود المنتج: {product.sku}</span>
           </div>
 
           {/* اسم المنتج */}

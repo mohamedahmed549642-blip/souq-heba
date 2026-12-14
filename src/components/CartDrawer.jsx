@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Trash2, ArrowLeft, ShoppingBag, ShieldCheck, Tag, AlertCircle } from 'lucide-react';
+import React from 'react';
+import { X, Trash2, ArrowLeft, ShoppingBag, ShieldCheck, AlertCircle } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -14,32 +14,14 @@ export default function CartDrawer() {
     products
   } = useShop();
 
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedDiscountRate, setAppliedDiscountRate] = useState(0);
-  const [couponMessage, setCouponMessage] = useState(null);
-
   if (!isCartOpen) return null;
-
-  const handleApplyCoupon = (e) => {
-    e.preventDefault();
-    const code = couponCode.trim().toUpperCase();
-    if (code === 'HEBA10') {
-      setAppliedDiscountRate(0.10);
-      setCouponMessage({ type: 'success', text: 'تم تطبيق خصم 10% بنجاح!' });
-    } else if (code === 'WELCOME') {
-      setAppliedDiscountRate(0.15);
-      setCouponMessage({ type: 'success', text: 'تم تطبيق خصم الترحيب 15%!' });
-    } else {
-      setCouponMessage({ type: 'error', text: 'رمز القسيمة غير صالح. جرب HEBA10' });
-    }
-  };
 
   const subtotal = cart.reduce((sum, item) => {
     const price = item.salePrice !== null ? item.salePrice : item.price;
     return sum + price * item.quantity;
   }, 0);
 
-  const discountAmount = subtotal * appliedDiscountRate;
+  const discountAmount = 0;
   const shippingAmount = subtotal >= 1000 || subtotal === 0 ? 0 : 50;
   const grandTotal = Math.max(0, subtotal - discountAmount + shippingAmount);
 
@@ -167,34 +149,6 @@ export default function CartDrawer() {
         {/* ملخص السلة وزر المتابعة */}
         {cart.length > 0 && (
           <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50/70">
-            {/* قسيمة الخصم */}
-            <form onSubmit={handleApplyCoupon} className="mb-4">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Tag className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="رمز القسيمة (جرب HEBA10)"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value)}
-                    className="w-full pr-8 pl-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs uppercase font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold transition cursor-pointer"
-                >
-                  تطبيق
-                </button>
-              </div>
-              {couponMessage && (
-                <p className={`text-[11px] mt-1.5 font-bold ${
-                  couponMessage.type === 'success' ? 'text-emerald-700' : 'text-rose-600'
-                }`}>
-                  {couponMessage.text}
-                </p>
-              )}
-            </form>
 
             {/* تفاصيل الحسابات */}
             <div className="space-y-1.5 text-xs text-slate-600 mb-4">
@@ -202,12 +156,7 @@ export default function CartDrawer() {
                 <span>المجموع الفرعي</span>
                 <span className="font-bold text-slate-900">{formatCurrency(subtotal)}</span>
               </div>
-              {appliedDiscountRate > 0 && (
-                <div className="flex justify-between text-emerald-700 font-bold">
-                  <span>خصم القسيمة ({(appliedDiscountRate * 100).toFixed(0)}%)</span>
-                  <span>-{formatCurrency(discountAmount)}</span>
-                </div>
-              )}
+
               <div className="flex justify-between">
                 <span>الشحن السريع (محافظات مصر)</span>
                 <span className="font-semibold">
