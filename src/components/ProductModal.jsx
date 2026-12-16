@@ -60,18 +60,25 @@ export default function ProductModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
-      <div className="relative w-full max-w-3xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col md:flex-row max-h-[92vh] sm:max-h-[90vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      dir="rtl"
+      onClick={() => setSelectedProductForModal(null)}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-3xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col md:flex-row max-h-[92vh] supports-[height:1dvh]:max-h-[92dvh]"
+      >
         {/* زر الإغلاق */}
         <button
           onClick={() => setSelectedProductForModal(null)}
-          className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-slate-600 hover:text-slate-900 shadow-md flex items-center justify-center transition cursor-pointer"
+          className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-slate-600 hover:text-slate-900 shadow-md flex items-center justify-center transition cursor-pointer active:scale-90"
         >
           <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
         {/* قسم صور المنتج — معرض متعدد الصور */}
-        <div className="md:w-1/2 bg-slate-50 relative flex flex-col items-center justify-center p-4 sm:p-6 border-b md:border-b-0 md:border-l border-slate-100">
+        <div className="md:w-1/2 bg-slate-50 relative flex flex-col items-center justify-center p-4 sm:p-6 border-b md:border-b-0 md:border-l border-slate-100 shrink-0">
           <div className="relative w-full flex items-center justify-center">
             <img
               src={displayImage}
@@ -119,7 +126,7 @@ export default function ProductModal() {
         </div>
 
         {/* تفاصيل المنتج */}
-        <div className="md:w-1/2 p-4 sm:p-8 flex flex-col overflow-y-auto text-right">
+        <div className="md:w-1/2 p-4 sm:p-8 flex flex-col overflow-y-auto text-right min-h-0 flex-1 md:flex-none">
           {/* القسم */}
           <div className="flex items-center text-xs text-slate-500 mb-2">
             <span className="bg-orange-50 text-orange-900 border border-orange-200/80 font-bold px-2.5 py-1 rounded-lg">
@@ -309,7 +316,7 @@ export default function ProductModal() {
       {lightboxIndex >= 0 && gallery.length > 0 && (
         <div
           className="fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setLightboxIndex(-1)}
+          onClick={(e) => { e.stopPropagation(); setLightboxIndex(-1); }}
         >
           <button
             type="button"
@@ -336,7 +343,7 @@ export default function ProductModal() {
             src={gallery[lightboxIndex]}
             alt={`${product.name} — الصورة ${lightboxIndex + 1}`}
             onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
+            className="max-w-full max-h-[85vh] supports-[height:1dvh]:max-h-[85dvh] object-contain rounded-2xl shadow-2xl"
           />
 
           {/* صورة المنتج التالية */}
