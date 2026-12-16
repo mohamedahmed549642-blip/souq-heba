@@ -11,6 +11,7 @@ import CheckoutModal from './components/CheckoutModal';
 import LoginModal from './components/LoginModal';
 import RealtimeOrderToast from './components/RealtimeOrderToast';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
+import LoadingScreen from './components/LoadingScreen';
 
 function ShopContent() {
   const { isAdminRoute } = useShop();
@@ -29,6 +30,9 @@ function ShopContent() {
   // 100% Dedicated Clean Customer Storefront (/)
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans text-slate-900 selection:bg-emerald-500 selection:text-white" dir="rtl">
+      {/* Smart loading splash — covers the page until products render (first visit) */}
+      <LoadingScreen />
+
       <Navbar />
 
       <main className="flex-1 pb-6">

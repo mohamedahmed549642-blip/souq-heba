@@ -45,3 +45,9 @@ input::placeholder, textarea::placeholder {
   color: #64748b; /* slate-500 */
   opacity: 1;
 }
+/* Loading splash logo pulse (used by LoadingScreen.jsx; mirrors the
+   identical keyframes in index.html's pre-bundle splash) */
+@keyframes splashPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
