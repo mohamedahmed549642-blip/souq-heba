@@ -4,6 +4,7 @@ import {
   showOrderPushNotification,
   requestPushPermission
 } from '../utils/notifications';
+import { useAuth } from './AuthContext';
 
 const ShopContext = createContext();
 
@@ -79,15 +80,11 @@ export function ShopProvider({ children }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
-    try {
-      return !!sessionStorage.getItem('souq_admin_auth');
-    } catch {
-      return false;
-    }
-  });
-  const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
+
+  // Admin authentication comes from the in-app account login (AuthContext):
+  // the admin is whoever is signed in with the admin email account
+  const { isAdminUser } = useAuth();
+  const isAdminAuthenticated = isAdminUser;
   const [currentAdminTab, setCurrentAdminTab] = useState('dashboard'); // 'dashboard' | 'inventory' | 'products' | 'orders'
   const [selectedProductForModal, setSelectedProductForModal] = useState(null);
 
@@ -550,37 +547,9 @@ export function ShopProvider({ children }) {
   };
 
   // --- ADMIN AUTHENTICATION ---
-  const adminLogin = async (password) => {
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password })
-      });
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error || 'كلمة المرور غير صحيحة');
-      }
-
-      sessionStorage.setItem('souq_admin_auth', data.token);
-      setIsAdminAuthenticated(true);
-      setIsAdminLoginModalOpen(false);
-      setIsAdminOpen(true);
-      navigate('/admin');
-      return true;
-    } catch (err) {
-      throw err;
-    }
-  };
-
-  const adminLogout = () => {
-    try {
-      sessionStorage.removeItem('souq_admin_auth');
-    } catch {}
-    setIsAdminAuthenticated(false);
-    setIsAdminOpen(false);
-    navigate('/');
-  };
+  // Admin login/logout now go through the in-app account login (AuthContext).
+  // The old shared-password flow was removed: whoever signs in with the admin
+  // email account gets admin access, everyone else is a regular customer.
 
   const openAdminPortal = () => {
     navigate('/admin');
@@ -710,13 +679,7 @@ export function ShopProvider({ children }) {
         setIsCheckoutOpen,
         isTrackingOpen,
         setIsTrackingOpen,
-        isAdminOpen,
-        setIsAdminOpen,
         isAdminAuthenticated,
-        isAdminLoginModalOpen,
-        setIsAdminLoginModalOpen,
-        adminLogin,
-        adminLogout,
         openAdminPortal,
         currentAdminTab,
         setCurrentAdminTab,

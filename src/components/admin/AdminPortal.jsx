@@ -11,16 +11,15 @@ import {
   LogOut,
   Lock,
   Bell,
-  Eye,
-  EyeOff,
-  KeyRound,
   Store,
   Smartphone,
   Download,
   X,
-  Share2
+  Share2,
+  User
 } from 'lucide-react';
 import { useShop } from '../../context/ShopContext';
+import { useAuth } from '../../context/AuthContext';
 import AdminDashboard from './AdminDashboard';
 import AdminInventory from './AdminInventory';
 import AdminProducts from './AdminProducts';
@@ -32,8 +31,6 @@ export default function AdminPortal() {
     currentAdminTab,
     setCurrentAdminTab,
     isAdminAuthenticated,
-    adminLogin,
-    adminLogout,
     navigate,
     lowStockCount,
     outOfStockCount,
@@ -42,11 +39,16 @@ export default function AdminPortal() {
     loading
   } = useShop();
 
+  // In-app account login: the admin is whoever is signed in with the admin email
+  const {
+    user: authUser,
+    authLoading,
+    isAdminUser,
+    setIsLoginModalOpen,
+    logout: authLogout
+  } = useAuth();
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
 
   // Progressive Web App (PWA) Install Prompt States
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -82,27 +84,17 @@ export default function AdminPortal() {
     }
   };
 
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!loginPassword.trim()) {
-      setErrorMessage('يرجى كتابة كلمة المرور');
-      return;
-    }
-
-    setIsSubmitting(true);
+  const handleAdminLogout = async () => {
     try {
-      await adminLogin(loginPassword);
-      setLoginPassword('');
+      await authLogout();
     } catch (err) {
-      setErrorMessage(err.message || 'كلمة المرور غير صحيحة، يرجى المحاولة مرة أخرى.');
-    } finally {
-      setIsSubmitting(false);
+      console.warn('Logout warning:', err);
     }
+    navigate('/');
   };
 
-  // If not authenticated, show dedicated full-screen Admin Login Page
+  // If not signed in with the admin account, show the account login gate
+  // (the old shared-password page is gone — admin logs in with the in-app account)
   if (!isAdminAuthenticated) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col justify-center items-center p-4 text-right" dir="rtl">
@@ -117,84 +109,71 @@ export default function AdminPortal() {
               <span>بوابة الإدارة المركزية • سوق هبة</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-              تسجيل دخول المشرف
+              تسجيل دخول الإدارة
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              منطقة إدارية مخصصة ومحمية لمتابعة المخزون، معالجة الطلبات وإعدادات التنبيهات.
+              لوحة الإدارة محمية بحساب الإدارة — سجل الدخول من داخل التطبيق بحساب البريد الإلكتروني الخاص بالإدارة.
             </p>
           </div>
 
-          {/* نموذج تسجيل الدخول */}
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {errorMessage && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-bold animate-in shake duration-200">
-                {errorMessage}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                كلمة مرور لوحة التحكم:
-              </label>
-              <div className="relative">
-                <KeyRound className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoFocus
-                  placeholder="أدخل كلمة المرور..."
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full pr-10 pl-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-mono text-left"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+          {authLoading ? (
+            <div className="py-8 text-center">
+              <RefreshCw className="w-7 h-7 animate-spin text-emerald-600 mx-auto" />
+              <p className="text-xs text-slate-500 mt-2 font-bold">جاري التحقق من حسابك...</p>
             </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm rounded-xl shadow-lg shadow-emerald-600/30 transition active:scale-98 disabled:opacity-50 cursor-pointer"
-            >
-              {isSubmitting ? 'جاري التحقق...' : 'تسجيل الدخول إلى لوحة الإدارة 🚀'}
-            </button>
-
-            {/* تلميح كلمة المرور الافتراضية */}
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900 flex items-center justify-between">
-              <span>كلمة المرور الافتراضية:</span>
-              <code className="bg-amber-200/80 px-2 py-0.5 rounded font-mono font-bold text-slate-900">
-                admin123
-              </code>
-            </div>
-
-            {/* زر تثبيت تطبيق الإدارة المباشر */}
-            {!isInstalled && (
+          ) : authUser && !isAdminUser ? (
+            /* مسجل الدخول بحساب عميل عادي — ليس حساب إدارة */
+            <div className="space-y-3">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-bold flex items-start gap-2">
+                <User className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <span>
+                  أنت مسجل الدخول بحساب عميل ({authUser.email}) — لوحة الإدارة تتطلب حساب الإدارة.
+                  سجل الخروج ثم ادخل بحساب الإدارة.
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={handleInstallPWA}
-                className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm border border-slate-700 active:scale-95"
+                onClick={handleAdminLogout}
+                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-black text-sm rounded-xl shadow-lg transition active:scale-98 cursor-pointer flex items-center justify-center gap-2"
               >
-                <Smartphone className="w-4 h-4 text-orange-400" />
-                <span>تثبيت تطبيق الإدارة على هاتفك 📲</span>
+                <LogOut className="w-4 h-4" />
+                <span>تسجيل الخروج من هذا الحساب</span>
               </button>
-            )}
+            </div>
+          ) : (
+            /* غير مسجل الدخول — افتح نافذة تسجيل الدخول من داخل التطبيق */
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setIsLoginModalOpen(true)}
+                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm rounded-xl shadow-lg shadow-emerald-600/30 transition active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>تسجيل الدخول بحساب الإدارة 🚀</span>
+              </button>
 
-            {/* العودة إلى المتجر */}
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="w-full py-2.5 text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-            >
-              <Store className="w-3.5 h-3.5 text-emerald-600" />
-              <span>العودة إلى واجهة متجر الزبائن (/)</span>
-            </button>
-          </form>
+              {!isInstalled && (
+                <button
+                  type="button"
+                  onClick={handleInstallPWA}
+                  className="w-full py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm border border-slate-700 active:scale-95"
+                >
+                  <Smartphone className="w-4 h-4 text-orange-400" />
+                  <span>تثبيت تطبيق الإدارة على هاتفك 📲</span>
+                </button>
+              )}
+
+              {/* العودة إلى المتجر */}
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="w-full py-2.5 text-xs text-slate-500 hover:text-slate-800 font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <Store className="w-3.5 h-3.5 text-emerald-600" />
+                <span>العودة إلى واجهة متجر الزبائن</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -269,7 +248,7 @@ export default function AdminPortal() {
             </button>
 
             <button
-              onClick={adminLogout}
+              onClick={handleAdminLogout}
               className="px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 hover:text-white border border-rose-800/60 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
               title="تسجيل الخروج وقفل لوحة الإدارة"
             >
