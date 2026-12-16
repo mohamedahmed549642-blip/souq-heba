@@ -55,7 +55,7 @@ export default function ProductCard({ product }) {
         ) : isLowStock ? (
           <span className="inline-flex items-center gap-1 bg-amber-500 text-slate-950 text-[9px] sm:text-[11px] font-bold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg shadow-sm animate-pulse">
             <AlertCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-            <span>متبقي {product.stock}!</span>
+            <span>متبقي {product.stock}</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 bg-emerald-600/90 text-white text-[9px] sm:text-[11px] font-bold px-1.5 py-0.5 sm:px-2 sm:py-0.5 rounded-md sm:rounded-lg shadow-sm backdrop-blur-sm">

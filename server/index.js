@@ -163,6 +163,23 @@ app.post('/api/categories', async (req, res) => {
   }
 });
 
+// DELETE /api/categories (Admin removes an empty section / category)
+app.delete('/api/categories', async (req, res) => {
+  try {
+    const { name } = req.body || {};
+    console.log("DELETE /api/categories: removing category:", name);
+    const category = await db.removeCategory(name);
+    const categories = await db.getCategories();
+    res.json({ success: true, category, categories: ['جميع الأقسام', ...categories] });
+  } catch (err) {
+    console.error("DELETE /api/categories error:", err.message);
+    const isValidationError = err.message.includes('يرجى') ||
+      err.message.includes('غير موجودة') ||
+      err.message.includes('لا يمكن حذف');
+    res.status(isValidationError ? 400 : 500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/products/:id
 app.get('/api/products/:id', async (req, res) => {
   try {

@@ -332,6 +332,33 @@ export function ShopProvider({ children }) {
     }
   };
 
+  const removeCategory = async (name) => {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) {
+      alert('يرجى اختيار القسم / الفئة المراد حذفه.');
+      return false;
+    }
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'فشل حذف القسم / الفئة.');
+      }
+      console.log('Category removed on server:', data.category);
+      const realCategories = (data.categories || []).filter(c => c !== 'جميع الأقسام' && c !== 'الكل');
+      setCategories(['الكل', '🔥 العروض والتخفيضات', ...realCategories]);
+      return true;
+    } catch (err) {
+      console.error('Remove category error', err);
+      alert(err.message);
+      return false;
+    }
+  };
+
   const refreshAll = async () => {
     setLoading(true);
     await Promise.allSettled([
@@ -691,6 +718,7 @@ export function ShopProvider({ children }) {
         clearCart,
         placeOrder,
         addCategory,
+        removeCategory,
         fetchCategories,
         addProduct,
         updateProduct,

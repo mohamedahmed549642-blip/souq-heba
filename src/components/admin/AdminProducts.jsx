@@ -24,11 +24,15 @@ import { uploadImageToFirebase } from '../../firebase';
 import { compressImage, compressGallery } from '../../utils/compressImage';
 
 export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
-  const { products, categories, addCategory, addProduct, updateProduct, deleteProduct } = useShop();
+  const { products, categories, addCategory, removeCategory, addProduct, updateProduct, deleteProduct } = useShop();
 
   const [editingProduct, setEditingProduct] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Manage categories modal (view / remove categories)
+  const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
+  const [removingCategoryName, setRemovingCategoryName] = useState(null);
 
   // New category creation state (inside product form)
   const [isNewCategoryMode, setIsNewCategoryMode] = useState(false);
@@ -67,10 +71,12 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
     setEditingProduct(null);
     setImageSourceMode('device');
     setLightboxImage(null);
+    // Default to the first real category (a previously-defaulted one may have been removed)
+    const selectableCategories = categories.filter(c => c !== 'الكل' && !c.includes('العروض'));
     setFormData({
       name: '',
       nameEn: '',
-      category: 'عطور وعود',
+      category: selectableCategories[0] || '',
       sku: `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
       price: '',
       salePrice: '',
@@ -127,6 +133,20 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
       setFormData(prev => ({ ...prev, category: created }));
       setIsNewCategoryMode(false);
       setNewCategoryName('');
+    }
+  };
+
+  // Remove a section / category from the manage-categories modal
+  const handleRemoveCategory = async (cat) => {
+    if (!window.confirm(`هل تريد حذف القسم "${cat}" نهائياً؟`)) return;
+    setRemovingCategoryName(cat);
+    const ok = await removeCategory(cat);
+    setRemovingCategoryName(null);
+    if (ok) {
+      // If the open product form was pointing at the removed category, fall back
+      setFormData(prev => prev.category === cat
+        ? { ...prev, category: categories.filter(c => c !== 'الكل' && !c.includes('العروض') && c !== cat)[0] || '' }
+        : prev);
     }
   };
 
@@ -372,6 +392,13 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
             className="w-full pr-9 pl-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
           />
         </div>
+        <button
+          onClick={() => setIsManageCategoriesOpen(true)}
+          className="px-3 py-2 bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5 transition cursor-pointer shrink-0"
+        >
+          <FolderOpen className="w-4 h-4" />
+          <span>إدارة الأقسام</span>
+        </button>
         <span className="text-xs text-slate-500 font-bold">
           عرض {filteredProducts.length} من أصل {products.length} منتج
         </span>
@@ -1002,6 +1029,79 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة إدارة الأقسام: عرض وحذف الأقسام */}
+      {isManageCategoriesOpen && (
+        <div
+          className="fixed inset-0 z-[65] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setIsManageCategoriesOpen(false)}
+        >
+          <div
+            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] supports-[height:1dvh]:max-h-[92dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 border-b border-slate-100 shrink-0">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <FolderOpen className="w-5 h-5 text-emerald-600" />
+                إدارة الأقسام
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsManageCategoriesOpen(false)}
+                title="إغلاق"
+                className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
+              {(() => {
+                const realCategories = categories.filter(c => c !== 'الكل' && !c.includes('العروض'));
+                if (realCategories.length === 0) {
+                  return (
+                    <p className="text-center text-sm text-slate-500 font-bold py-8">
+                      لا توجد أقسام بعد — أضف قسماً جديداً من نموذج المنتج.
+                    </p>
+                  );
+                }
+                return realCategories.map(cat => {
+                  const count = products.filter(p => (p.category || '') === cat).length;
+                  const isRemoving = removingCategoryName === cat;
+                  return (
+                    <div
+                      key={cat}
+                      className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-bold text-slate-800 truncate">{cat}</span>
+                        <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${count > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}`}>
+                          {count} منتج
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCategory(cat)}
+                        disabled={count > 0 || removingCategoryName !== null}
+                        title={count > 0 ? 'انقل المنتجات إلى قسم آخر أو احذفها أولاً' : 'حذف القسم'}
+                        className="shrink-0 w-10 h-10 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition cursor-pointer"
+                      >
+                        {isRemoving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            <div className="p-4 border-t border-slate-100 shrink-0">
+              <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+                لا يمكن حذف قسم يحتوي على منتجات — انقل المنتجات إلى قسم آخر أو احذفها أولاً.
+              </p>
+            </div>
           </div>
         </div>
       )}

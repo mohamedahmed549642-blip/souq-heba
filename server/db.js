@@ -62,6 +62,9 @@ class StoreDatabase {
       const categories = await getDoc('categories', 'list');
       if (categories && Array.isArray(categories.items)) {
         this.data.categories = categories.items;
+        // The list doc exists in Firestore — an intentionally empty list
+        // must NOT fall back to the seeded defaults (admin deleted them all)
+        this.categoriesFromCloud = true;
       }
 
       this.lastSync = Date.now();
@@ -525,7 +528,7 @@ class StoreDatabase {
   // --- CATEGORIES (dynamic sections / أقسام) ---
   async getCategories() {
     await this.ensureSync();
-    if (!Array.isArray(this.data.categories) || this.data.categories.length === 0) {
+    if (!Array.isArray(this.data.categories) || (!this.categoriesFromCloud && this.data.categories.length === 0)) {
       this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
     }
     return this.data.categories;
@@ -537,7 +540,7 @@ class StoreDatabase {
     if (!trimmed) {
       throw new Error('يرجى إدخال اسم القسم / الفئة الجديدة.');
     }
-    if (!Array.isArray(this.data.categories) || this.data.categories.length === 0) {
+    if (!Array.isArray(this.data.categories) || (!this.categoriesFromCloud && this.data.categories.length === 0)) {
       this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
     }
     const exists = this.data.categories.some(c => c.toLowerCase() === trimmed.toLowerCase());
@@ -553,6 +556,38 @@ class StoreDatabase {
     }
     console.log("Category created:", trimmed);
     return trimmed;
+  }
+
+  async removeCategory(name) {
+    await this.ensureSync();
+    const trimmed = String(name || '').trim();
+    if (!trimmed || trimmed === 'جميع الأقسام' || trimmed === 'الكل') {
+      throw new Error('يرجى اختيار قسم / فئة صالح للحذف.');
+    }
+    if (!Array.isArray(this.data.categories)) {
+      this.data.categories = [];
+    }
+    const target = this.data.categories.find(c => c.toLowerCase() === trimmed.toLowerCase());
+    if (!target) {
+      throw new Error(`القسم / الفئة "${trimmed}" غير موجودة.`);
+    }
+    // Safety: a category that still has products cannot be removed —
+    // otherwise those products would become unreachable via the storefront filters
+    const productCount = this.data.products.filter(
+      p => p && String(p.category || '').toLowerCase() === target.toLowerCase()
+    ).length;
+    if (productCount > 0) {
+      throw new Error(`لا يمكن حذف القسم "${target}" لأنه يحتوي على ${productCount} منتج. انقل المنتجات إلى قسم آخر أو احذفها أولاً.`);
+    }
+    this.data.categories = this.data.categories.filter(c => c !== target);
+    this.write(this.data);
+    try {
+      await setDoc('categories', 'list', { items: this.data.categories });
+    } catch (err) {
+      console.warn("Could not save categories to Firestore:", err.message);
+    }
+    console.log("Category removed:", target);
+    return target;
   }
 }
 
