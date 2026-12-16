@@ -3,14 +3,25 @@ import { getFirestore } from 'firebase/firestore';
 import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { getAuth } from 'firebase/auth';
 
+// Main Firebase project: souq-heba-eu (EU region) — used for Auth and Firestore
 export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBkmyVjSnofyWpAqGUISmwdAyOZmKhuSsw",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "souq-heba.firebaseapp.com",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "souq-heba",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "souq-heba.firebasestorage.app",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "629249309572",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:629249309572:web:85fce5f90bba9e848d7bd1",
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-DWZ8E8GZYL"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyD4jCZT5zemkMWCNMPpvbMwCv8_T8-Adeo",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "souq-heba-eu.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "souq-heba-eu",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "souq-heba-eu.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "480020996229",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:480020996229:web:0bb06a2c91be7fd1a289ec"
+};
+
+// Legacy project (souq-heba, US) — kept ONLY for Firebase Storage:
+// existing product photos live in its bucket, so uploads keep targeting it
+const legacyStorageConfig = {
+  apiKey: "AIzaSyBkmyVjSnofyWpAqGUISmwdAyOZmKhuSsw",
+  authDomain: "souq-heba.firebaseapp.com",
+  projectId: "souq-heba",
+  storageBucket: "souq-heba.firebasestorage.app",
+  messagingSenderId: "629249309572",
+  appId: "1:629249309572:web:85fce5f90bba9e848d7bd1"
 };
 
 // Check if Firebase credentials are provided
@@ -23,10 +34,14 @@ let auth = null;
 
 if (isFirebaseConfigured) {
   try {
-    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+    app = getApps().find(a => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
     db = getFirestore(app);
-    storage = getStorage(app);
     auth = getAuth(app);
+    // Storage stays on the legacy souq-heba bucket (existing photos + rules live there)
+    const legacyApp =
+      getApps().find(a => a.name === 'legacy-storage') ||
+      initializeApp(legacyStorageConfig, 'legacy-storage');
+    storage = getStorage(legacyApp);
   } catch (error) {
     console.warn('⚠️ Firebase initialization warning:', error);
   }

@@ -20,14 +20,14 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'store.json');
 
-// Initialize Firebase Cloud Firestore Database
+// Initialize Firebase Cloud Firestore Database (souq-heba-eu, EU region)
 const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY || "AIzaSyBkmyVjSnofyWpAqGUISmwdAyOZmKhuSsw",
-  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || "souq-heba.firebaseapp.com",
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID || "souq-heba",
-  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || "souq-heba.firebasestorage.app",
-  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "629249309572",
-  appId: process.env.VITE_FIREBASE_APP_ID || "1:629249309572:web:85fce5f90bba9e848d7bd1"
+  apiKey: process.env.VITE_FIREBASE_API_KEY || "AIzaSyD4jCZT5zemkMWCNMPpvbMwCv8_T8-Adeo",
+  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || "souq-heba-eu.firebaseapp.com",
+  projectId: process.env.VITE_FIREBASE_PROJECT_ID || "souq-heba-eu",
+  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || "souq-heba-eu.firebasestorage.app",
+  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "480020996229",
+  appId: process.env.VITE_FIREBASE_APP_ID || "1:480020996229:web:0bb06a2c91be7fd1a289ec"
 };
 
 let firestoreDb = null;
