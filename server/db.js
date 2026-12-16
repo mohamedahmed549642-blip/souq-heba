@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getFirestore,
+  initializeFirestore,
   collection,
   getDocs,
   doc,
@@ -33,7 +34,11 @@ const firebaseConfig = {
 let firestoreDb = null;
 try {
   const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  firestoreDb = getFirestore(firebaseApp);
+  // Use REST transport instead of gRPC: serverless instances (Vercel) can
+  // intermittently fail the gRPC TLS handshake to Firestore, which silently
+  // breaks sync ("client is offline") and makes admin saves fail. REST is
+  // resilient in serverless environments.
+  firestoreDb = initializeFirestore(firebaseApp, { preferRest: true });
 } catch (e) {
   console.warn("Could not initialize Firestore in backend:", e.message);
 }
