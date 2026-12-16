@@ -143,6 +143,10 @@ class StoreDatabase {
   async addProduct(product) {
     await this.ensureSync();
     const id = "prod-" + Date.now();
+    // Multi-image gallery: images[] holds all photos, image is the main (first) one
+    const images = Array.isArray(product.images) && product.images.length
+      ? product.images.filter(Boolean)
+      : (product.image ? [product.image] : []);
     const newProduct = {
       id,
       sku: product.sku || `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -157,7 +161,8 @@ class StoreDatabase {
       rating: 5.0,
       reviewsCount: 1,
       description: product.description || "",
-      image: product.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
+      image: images[0] || product.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
+      images,
       status: product.status || "active",
       createdAt: new Date().toISOString()
     };
@@ -208,6 +213,15 @@ class StoreDatabase {
       lowStockThreshold: updates.lowStockThreshold !== undefined ? parseInt(updates.lowStockThreshold, 10) : current.lowStockThreshold,
       updatedAt: new Date().toISOString()
     };
+
+    // Multi-image gallery support: normalize images array and keep main image in sync
+    if (updates.images !== undefined) {
+      const images = Array.isArray(updates.images) ? updates.images.filter(Boolean) : [];
+      updated.images = images;
+      if (images.length > 0) {
+        updated.image = images[0];
+      }
+    }
 
     this.data.products[index] = updated;
 

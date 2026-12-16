@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShoppingBag, ShieldCheck, Truck, RefreshCw, Star, AlertTriangle, CheckCircle, Trash2, Plus, Minus, Check } from 'lucide-react';
+import { X, ShoppingBag, ShieldCheck, Truck, RefreshCw, Star, AlertTriangle, CheckCircle, Trash2, Plus, Minus, Check, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -14,9 +14,20 @@ export default function ProductModal() {
   } = useShop();
 
   const [quantity, setQuantity] = useState(1);
+  // Multi-photo gallery: currently shown photo + full-size viewer state
+  const [activeImage, setActiveImage] = useState('');
+  const [lightboxIndex, setLightboxIndex] = useState(-1);
 
   if (!selectedProductForModal) return null;
   const product = selectedProductForModal;
+
+  // All photos of the product (backward compatible: single image products)
+  const gallery = (Array.isArray(product.images) && product.images.length
+    ? product.images
+    : [product.image]
+  ).filter(Boolean);
+  const activeIndex = gallery.indexOf(activeImage) !== -1 ? gallery.indexOf(activeImage) : 0;
+  const displayImage = gallery[activeIndex] || product.image;
 
   const isOutOfStock = product.stock <= 0;
   const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
@@ -59,26 +70,51 @@ export default function ProductModal() {
           <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
 
-        {/* قسم صورة المنتج */}
-        <div className="md:w-1/2 bg-slate-50 relative flex items-center justify-center p-4 sm:p-6 border-b md:border-b-0 md:border-l border-slate-100">
-          <img
-            src={product.image}
-            alt={product.name}
-            className={`w-full max-h-[220px] sm:max-h-[350px] object-cover rounded-2xl shadow-md ${
-              isOutOfStock ? 'grayscale' : ''
-            }`}
-          />
-          {product.salePrice && (
-            <span className="absolute top-4 right-4 sm:top-6 sm:right-6 bg-rose-500 text-white text-[10px] sm:text-xs font-black px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl shadow">
-              عرض خاص
-            </span>
-          )}
+        {/* قسم صور المنتج — معرض متعدد الصور */}
+        <div className="md:w-1/2 bg-slate-50 relative flex flex-col items-center justify-center p-4 sm:p-6 border-b md:border-b-0 md:border-l border-slate-100">
+          <div className="relative w-full flex items-center justify-center">
+            <img
+              src={displayImage}
+              alt={product.name}
+              onClick={() => setLightboxIndex(activeIndex)}
+              title="اضغط لفتح الصورة بالحجم الكامل"
+              className={`w-full max-h-[220px] sm:max-h-[350px] object-cover rounded-2xl shadow-md cursor-zoom-in ${
+                isOutOfStock ? 'grayscale' : ''
+              }`}
+            />
+            {product.salePrice && (
+              <span className="absolute top-4 right-4 sm:top-6 sm:right-6 bg-rose-500 text-white text-[10px] sm:text-xs font-black px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl shadow">
+                عرض خاص
+              </span>
+            )}
 
-          {inCartQty > 0 && (
-            <span className="absolute bottom-4 right-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-lg shadow-md flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5" />
-              <span>مضاف في سلتك ({inCartQty})</span>
-            </span>
+            {inCartQty > 0 && (
+              <span className="absolute bottom-4 right-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[10px] sm:text-xs font-black px-2.5 py-1 rounded-lg shadow-md flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5" />
+                <span>مضاف في سلتك ({inCartQty})</span>
+              </span>
+            )}
+          </div>
+
+          {/* صور المنتج الإضافية — اضغط للتبديل بينها */}
+          {gallery.length > 1 && (
+            <div className="flex gap-1.5 mt-3 overflow-x-auto max-w-full pb-1" dir="rtl">
+              {gallery.map((img, index) => (
+                <button
+                  key={`${index}-${img}`}
+                  type="button"
+                  onClick={() => setActiveImage(img)}
+                  title={`الصورة ${index + 1}`}
+                  className={`shrink-0 w-11 h-11 rounded-lg overflow-hidden border-2 transition cursor-pointer ${
+                    index === activeIndex
+                      ? 'border-orange-500 ring-2 ring-orange-300'
+                      : 'border-white opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <img src={img} alt={`صورة المنتج ${index + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -278,6 +314,61 @@ export default function ProductModal() {
           </div>
         </div>
       </div>
+
+      {/* عارض الصورة بالحجم الكامل */}
+      {lightboxIndex >= 0 && gallery.length > 0 && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setLightboxIndex(-1)}
+        >
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setLightboxIndex(-1); }}
+            title="إغلاق"
+            className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {/* صورة المنتج السابقة */}
+          {gallery.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex - 1 + gallery.length) % gallery.length); }}
+              title="الصورة السابقة"
+              className="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+          )}
+
+          <img
+            src={gallery[lightboxIndex]}
+            alt={`${product.name} — الصورة ${lightboxIndex + 1}`}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
+          />
+
+          {/* صورة المنتج التالية */}
+          {gallery.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex + 1) % gallery.length); }}
+              title="الصورة التالية"
+              className="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+          )}
+
+          {/* عداد الصور */}
+          {gallery.length > 1 && (
+            <span className="absolute bottom-5 bg-white/15 text-white text-xs font-black px-3 py-1 rounded-full">
+              {lightboxIndex + 1} / {gallery.length}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

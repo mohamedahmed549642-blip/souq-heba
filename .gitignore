@@ -100,3 +100,7 @@ server/data/store.json
 # OS files
 .DS_Store
 Thumbs.db
+
+# Next.js prototype build artifacts (prototype lives on nextjs-prototype branch)
+.next/
+next-env.d.ts
