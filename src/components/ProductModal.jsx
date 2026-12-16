@@ -78,7 +78,7 @@ export default function ProductModal() {
               alt={product.name}
               onClick={() => setLightboxIndex(activeIndex)}
               title="اضغط لفتح الصورة بالحجم الكامل"
-              className={`w-full max-h-[220px] sm:max-h-[350px] object-cover rounded-2xl shadow-md cursor-zoom-in ${
+              className={`w-full max-h-[220px] sm:max-h-[350px] object-contain rounded-2xl shadow-md cursor-zoom-in ${
                 isOutOfStock ? 'grayscale' : ''
               }`}
             />

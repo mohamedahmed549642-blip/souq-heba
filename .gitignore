@@ -104,3 +104,5 @@ Thumbs.db
 # Next.js prototype build artifacts (prototype lives on nextjs-prototype branch)
 .next/
 next-env.d.ts
+# Local security-scan tool artifacts
+.security/
