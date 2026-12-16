@@ -21,6 +21,7 @@ import { useShop } from '../../context/ShopContext';
 import { PRESET_IMAGES } from '../../data/presetImages';
 import { formatCurrency } from '../../utils/format';
 import { uploadImageToFirebase } from '../../firebase';
+import { compressImage, compressGallery } from '../../utils/compressImage';
 
 export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
   const { products, categories, addCategory, addProduct, updateProduct, deleteProduct } = useShop();
@@ -153,11 +154,14 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
       reader.onload = async (event) => {
         const base64Data = event.target.result;
         try {
+          // Shrink the photo first: Firestore documents are capped at 1 MiB
+          // and base64 photos are stored directly inside the product document
+          const compressedData = await compressImage(base64Data);
           let uploadedUrl = null;
 
           // 1. Try uploading to Firebase Storage first
           try {
-            uploadedUrl = await uploadImageToFirebase(base64Data, file.name);
+            uploadedUrl = await uploadImageToFirebase(compressedData, file.name);
           } catch (firebaseErr) {
             console.warn('Firebase Storage attempt skipped:', firebaseErr);
           }
@@ -168,7 +172,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                image: base64Data,
+                image: compressedData,
                 filename: file.name
               })
             });
@@ -178,7 +182,7 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
             }
           }
 
-          resolve(uploadedUrl || base64Data);
+          resolve(uploadedUrl || compressedData);
         } catch (err) {
           console.warn('Upload API failed, using client data URL fallback:', err);
           resolve(base64Data);
@@ -289,11 +293,15 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
 
     setIsSubmitting(true);
     try {
+      // Shrink any large base64 photos before saving — Firestore documents
+      // are capped at 1 MiB and photos are stored inside the product doc.
+      // Old uncompressed photos get compressed here too (small ones pass through).
+      const images = await compressGallery(formData.images);
       // images = full gallery, image = main photo (first) for backward compatibility
       const payload = {
         ...formData,
-        image: formData.images[0],
-        images: formData.images
+        image: images[0],
+        images
       };
       if (editingProduct) {
         await updateProduct(editingProduct.id, payload);

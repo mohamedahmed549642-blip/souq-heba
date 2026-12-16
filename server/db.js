@@ -1,19 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getFirestore,
-  initializeFirestore,
-  collection,
-  getDocs,
-  doc,
-  setDoc,
-  deleteDoc,
-  getDoc,
-  query,
-  orderBy
-} from 'firebase/firestore';
+import { getDoc, listDocs, setDoc, deleteDoc } from './firestore-rest.js';
 import { DEFAULT_PRODUCTS, CATEGORIES } from './data/defaultProducts.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,27 +9,10 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'store.json');
 
-// Initialize Firebase Cloud Firestore Database (souq-heba-eu, EU region)
-const firebaseConfig = {
-  apiKey: process.env.VITE_FIREBASE_API_KEY || "AIzaSyD4jCZT5zemkMWCNMPpvbMwCv8_T8-Adeo",
-  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || "souq-heba-eu.firebaseapp.com",
-  projectId: process.env.VITE_FIREBASE_PROJECT_ID || "souq-heba-eu",
-  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || "souq-heba-eu.firebasestorage.app",
-  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "480020996229",
-  appId: process.env.VITE_FIREBASE_APP_ID || "1:480020996229:web:0bb06a2c91be7fd1a289ec"
-};
-
-let firestoreDb = null;
-try {
-  const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  // Use REST transport instead of gRPC: serverless instances (Vercel) can
-  // intermittently fail the gRPC TLS handshake to Firestore, which silently
-  // breaks sync ("client is offline") and makes admin saves fail. REST is
-  // resilient in serverless environments.
-  firestoreDb = initializeFirestore(firebaseApp, { preferRest: true });
-} catch (e) {
-  console.warn("Could not initialize Firestore in backend:", e.message);
-}
+// Firestore (souq-heba-eu, EU region) is accessed via ./firestore-rest.js —
+// plain HTTPS REST calls. The firebase-js-sdk's gRPC transport intermittently
+// fails its TLS handshake on Vercel and silently breaks sync ("client is
+// offline"); REST has no channel state and is fully reliable in serverless.
 
 // Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
@@ -72,30 +43,25 @@ class StoreDatabase {
   }
 
   async syncFromFirestore() {
-    if (!firestoreDb) return;
     try {
       // 1. Sync Orders from Cloud Firestore
       // (always overwrite — Firestore is the source of truth, including when empty,
       //  otherwise deletions made on another lambda instance would never clear)
-      const ordersRef = collection(firestoreDb, 'orders');
-      const oSnap = await getDocs(query(ordersRef, orderBy('createdAt', 'desc')));
-      this.data.orders = oSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      this.data.orders = await listDocs('orders', 'createdAt desc');
 
       // 2. Sync Products from Cloud Firestore
-      const productsRef = collection(firestoreDb, 'products');
-      const pSnap = await getDocs(productsRef);
-      this.data.products = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      this.data.products = await listDocs('products');
 
       // 3. Sync Settings from Cloud Firestore
-      const settingsDoc = await getDoc(doc(firestoreDb, 'settings', 'admin'));
-      if (settingsDoc.exists()) {
-        this.data.settings = { ...this.data.settings, ...settingsDoc.data() };
+      const settings = await getDoc('settings', 'admin');
+      if (settings) {
+        this.data.settings = { ...this.data.settings, ...settings };
       }
 
       // 4. Sync Categories from Cloud Firestore
-      const categoriesDoc = await getDoc(doc(firestoreDb, 'categories', 'list'));
-      if (categoriesDoc.exists() && Array.isArray(categoriesDoc.data().items)) {
-        this.data.categories = categoriesDoc.data().items;
+      const categories = await getDoc('categories', 'list');
+      if (categories && Array.isArray(categories.items)) {
+        this.data.categories = categories.items;
       }
 
       this.lastSync = Date.now();
@@ -189,12 +155,10 @@ class StoreDatabase {
     }
 
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'products', newProduct.id), newProduct);
-      } catch (e) {
-        console.warn("Firestore addProduct error:", e.message);
-      }
+    try {
+      await setDoc('products', newProduct.id, newProduct);
+    } catch (e) {
+      console.warn("Firestore addProduct error:", e.message);
     }
     return newProduct;
   }
@@ -246,12 +210,10 @@ class StoreDatabase {
     }
 
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'products', updated.id), updated);
-      } catch (e) {
-        console.warn("Firestore updateProduct error:", e.message);
-      }
+    try {
+      await setDoc('products', updated.id, updated);
+    } catch (e) {
+      console.warn("Firestore updateProduct error:", e.message);
     }
     return updated;
   }
@@ -272,12 +234,10 @@ class StoreDatabase {
       reason: "حذف المنتج من الكتالوج بواسطة الإدارة"
     });
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await deleteDoc(doc(firestoreDb, 'products', id));
-      } catch (e) {
-        console.warn("Firestore deleteProduct error:", e.message);
-      }
+    try {
+      await deleteDoc('products', id);
+    } catch (e) {
+      console.warn("Firestore deleteProduct error:", e.message);
     }
     return true;
   }
@@ -308,12 +268,10 @@ class StoreDatabase {
     });
 
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'products', product.id), product);
-      } catch (e) {
-        console.warn("Firestore adjustStock error:", e.message);
-      }
+    try {
+      await setDoc('products', product.id, product);
+    } catch (e) {
+      console.warn("Firestore adjustStock error:", e.message);
     }
     return { product, log };
   }
@@ -428,18 +386,16 @@ class StoreDatabase {
     this.write(this.data);
 
     // Sync to Cloud Firestore and AWAIT completion so Vercel doesn't freeze the process
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'orders', order.id), order);
-        for (const item of processedItems) {
-          const prod = this.data.products.find(p => p.id === item.id);
-          if (prod) {
-            await setDoc(doc(firestoreDb, 'products', prod.id), prod);
-          }
+    try {
+      await setDoc('orders', order.id, order);
+      for (const item of processedItems) {
+        const prod = this.data.products.find(p => p.id === item.id);
+        if (prod) {
+          await setDoc('products', prod.id, prod);
         }
-      } catch (err) {
-        console.warn("Firestore order write warning:", err.message);
       }
+    } catch (err) {
+      console.warn("Firestore order write warning:", err.message);
     }
 
     return order;
@@ -481,22 +437,18 @@ class StoreDatabase {
             newStock: product.stock,
             reason: `إلغاء الطلب وإعادة القطع للمخزون #${order.id}`
           });
-          if (firestoreDb) {
-            try {
-              await setDoc(doc(firestoreDb, 'products', product.id), product);
-            } catch (e) {}
-          }
+          try {
+            await setDoc('products', product.id, product);
+          } catch (e) {}
         }
       }
     }
 
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'orders', order.id), order);
-      } catch (e) {
-        console.warn("Firestore updateOrderStatus error:", e.message);
-      }
+    try {
+      await setDoc('orders', order.id, order);
+    } catch (e) {
+      console.warn("Firestore updateOrderStatus error:", e.message);
     }
     return order;
   }
@@ -562,12 +514,10 @@ class StoreDatabase {
     const current = this.data.settings || {};
     this.data.settings = { ...current, ...updates };
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'settings', 'admin'), this.data.settings);
-      } catch (err) {
-        console.warn("Could not save settings to Firestore:", err.message);
-      }
+    try {
+      await setDoc('settings', 'admin', this.data.settings);
+    } catch (err) {
+      console.warn("Could not save settings to Firestore:", err.message);
     }
     return this.data.settings;
   }
@@ -596,12 +546,10 @@ class StoreDatabase {
     }
     this.data.categories.push(trimmed);
     this.write(this.data);
-    if (firestoreDb) {
-      try {
-        await setDoc(doc(firestoreDb, 'categories', 'list'), { items: this.data.categories });
-      } catch (err) {
-        console.warn("Could not save categories to Firestore:", err.message);
-      }
+    try {
+      await setDoc('categories', 'list', { items: this.data.categories });
+    } catch (err) {
+      console.warn("Could not save categories to Firestore:", err.message);
     }
     console.log("Category created:", trimmed);
     return trimmed;
