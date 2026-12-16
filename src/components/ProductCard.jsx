@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag, Eye, Star, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus } from 'lucide-react';
+import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -114,14 +114,6 @@ export default function ProductCard({ product }) {
           {product.name}
         </h3>
 
-        {/* التقييم */}
-        <div className="flex items-center gap-1 mb-2 text-[10px] sm:text-xs">
-          <div className="flex items-center text-amber-400">
-            <Star className="w-3 h-3 fill-current" />
-          </div>
-          <span className="font-bold text-slate-800">{product.rating}</span>
-          <span className="text-slate-400 hidden sm:inline">({product.reviewsCount} تقييم)</span>
-        </div>
 
         {/* السعر وزر الشراء / التحكم الفوري بالسلة والحذف */}
         <div className="mt-auto pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">

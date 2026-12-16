@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShoppingBag, ShieldCheck, Truck, RefreshCw, Star, AlertTriangle, CheckCircle, Trash2, Plus, Minus, Check, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
+import { X, ShoppingBag, ShieldCheck, Truck, RefreshCw, AlertTriangle, CheckCircle, Trash2, Plus, Minus, Check, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -137,16 +137,6 @@ export default function ProductModal() {
             </p>
           )}
 
-          {/* التقييم */}
-          <div className="flex items-center gap-2 mb-4">
-            <div className="flex items-center text-amber-400">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 fill-current" />
-              ))}
-            </div>
-            <span className="text-xs font-bold text-slate-700">{product.rating}</span>
-            <span className="text-xs text-slate-400">({product.reviewsCount} تقييم حقيقي من العملاء)</span>
-          </div>
 
           {/* السعر والمخزون */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl mb-4 border border-slate-100">
