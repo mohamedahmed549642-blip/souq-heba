@@ -1,10 +1,10 @@
 import React from 'react';
-import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus, Truck } from 'lucide-react';
+import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus, Truck, Gift } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
 export default function ProductCard({ product }) {
-  const { addToCart, updateCartQuantity, removeFromCart, setSelectedProductForModal, cart } = useShop();
+  const { addToCart, updateCartQuantity, removeFromCart, setSelectedProductForModal, cart, bundleOffer } = useShop();
 
   const isOutOfStock = product.stock <= 0;
   const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
@@ -40,6 +40,14 @@ export default function ProductCard({ product }) {
           <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg shadow-sm">
             <Truck className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
             <span>توصيل مجاني</span>
+          </span>
+        )}
+
+        {/* شارة المشاركة في عرض «N قطع بسعر ثابت» */}
+        {bundleOffer?.enabled && bundleOffer.price > 0 && bundleOffer.productIds.includes(product.id) && (
+          <span className="inline-flex items-center gap-1 bg-slate-900 text-amber-300 text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg shadow-sm">
+            <Gift className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+            <span>عرض {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)}</span>
           </span>
         )}
 

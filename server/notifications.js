@@ -39,7 +39,7 @@ export async function sendAdminOrderNotifications(order, customSettings = {}) {
 📍 <b>العنوان:</b> ${escapeHtml(order.customer?.address)}
 
 💵 <b>المبلغ المستحق (كاش):</b> <b>${Number(order.total).toLocaleString('en-US')} ج.م</b>
-🚚 <b>الشحن:</b> ${order.shipping === 0 ? 'مجاني' : `${order.shipping} ج.م`}
+${order.bundleDiscount > 0 ? `🎁 <b>عرض القطع الثلاث:</b> وفّرت ${Number(order.bundleDiscount).toLocaleString('en-US')} ج.م\n` : ''}🚚 <b>الشحن:</b> ${order.shipping === 0 ? 'مجاني' : `${order.shipping} ج.م`}
 💳 <b>طريقة الدفع:</b> ${escapeHtml(order.paymentMethod || 'الدفع عند الاستلام نقداً')}
 
 🛍️ <b>المنتجات المطلوبة (${(order.items || []).length}):</b>

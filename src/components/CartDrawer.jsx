@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Trash2, ArrowLeft, ShoppingBag, ShieldCheck, AlertCircle } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
+import { computeBundleOffer } from '../utils/bundleOffer';
 
 export default function CartDrawer() {
   const {
@@ -11,7 +12,8 @@ export default function CartDrawer() {
     updateCartQuantity,
     removeFromCart,
     setIsCheckoutOpen,
-    products
+    products,
+    bundleOffer
   } = useShop();
 
   if (!isCartOpen) return null;
@@ -22,11 +24,13 @@ export default function CartDrawer() {
   }, 0);
 
   const discountAmount = 0;
+  // عرض «N قطع بسعر ثابت» — يطبق تلقائياً على منتجات العرض المختارة
+  const bundle = computeBundleOffer(cart, bundleOffer);
   // رسوم الشحن تُحدد في خطوة الدفع بعد اختيار المحافظة
   // (90 ج.م لمعظم المحافظات — 120 ج.م للصعيد والبحر الأحمر وسيناء)
   const allItemsFreeShipping = cart.length > 0 && cart.every(item => item.shippingType === 'free');
   const estimatedShipping = allItemsFreeShipping ? 0 : 90;
-  const grandTotal = Math.max(0, subtotal - discountAmount + estimatedShipping);
+  const grandTotal = Math.max(0, subtotal - bundle.discount - discountAmount + estimatedShipping);
 
   const handleProceedCheckout = () => {
     setIsCartOpen(false);
@@ -159,6 +163,23 @@ export default function CartDrawer() {
                 <span>المجموع الفرعي</span>
                 <span className="font-bold text-slate-900">{formatCurrency(subtotal)}</span>
               </div>
+
+              {bundle.discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span className="font-bold">
+                    🎁 عرض {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)} — وفّرت {formatCurrency(bundle.discount)}
+                  </span>
+                  <span className="font-black">-{formatCurrency(bundle.discount)}</span>
+                </div>
+              )}
+
+              {bundle.discount === 0 && bundle.shortfall > 0 && (
+                <div className="flex justify-between text-amber-600">
+                  <span className="font-bold">
+                    🎁 أضف {bundle.shortfall} {bundle.shortfall === 1 ? 'قطعة' : 'قطع'} من منتجات العرض لتحصل على {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)}
+                  </span>
+                </div>
+              )}
 
               <div className="flex justify-between">
                 <span>الشحن (يُحدد باختيار المحافظة)</span>

@@ -321,7 +321,10 @@ class StoreDatabase {
 
   async createOrder(orderData) {
     await this.ensureSync();
-    const { customer, items, paymentMethod, notes, discount = 0 } = orderData;
+    const { customer, items, paymentMethod, notes } = orderData;
+    // Discounts are computed server-side only (bundle offer) — a client's
+    // discount value is never trusted, mirroring the tamper-proof shipping fee.
+    const discount = 0;
 
     if (!items || !items.length) {
       throw new Error("لا يمكن إتمام طلب فارغ بدون منتجات");
@@ -371,7 +374,32 @@ class StoreDatabase {
           ? StoreDatabase.SHIPPING_REMOTE
           : StoreDatabase.SHIPPING_STANDARD);
 
-    const total = Math.max(0, subtotal - discount + shipping);
+    // --- Bundle offer discount (server-side source of truth) ---
+    // "N items for a fixed price" on admin-selected participating products
+    // (mirrors src/utils/bundleOffer.js). Bundles form from the most
+    // expensive qualifying units; a bundle only applies when it is cheaper
+    // than the units' normal sum (guards against misconfigured prices).
+    const settings = this.data.settings || {};
+    let bundleDiscount = 0;
+    const bundleQty = Math.max(2, Math.round(Number(settings.bundleQuantity) || 3));
+    const bundlePrice = Number(settings.bundlePrice) || 0;
+    const bundleIds = Array.isArray(settings.bundleProductIds) ? settings.bundleProductIds : [];
+    if (settings.bundleOfferEnabled === true && bundlePrice > 0 && bundleIds.length > 0) {
+      const units = [];
+      for (const line of processedItems) {
+        if (bundleIds.includes(line.id)) {
+          for (let i = 0; i < line.quantity; i++) units.push(line.price);
+        }
+      }
+      units.sort((a, b) => b - a);
+      const bundleCount = Math.floor(units.length / bundleQty);
+      for (let i = 0; i < bundleCount; i++) {
+        const setSum = units.slice(i * bundleQty, (i + 1) * bundleQty).reduce((s, v) => s + v, 0);
+        if (bundlePrice < setSum) bundleDiscount += setSum - bundlePrice;
+      }
+    }
+
+    const total = Math.max(0, subtotal - discount - bundleDiscount + shipping);
     const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
     const trackingNumber = "SH-2026-" + Math.floor(1000 + Math.random() * 9000);
 
@@ -403,6 +431,7 @@ class StoreDatabase {
       items: processedItems,
       subtotal,
       discount,
+      bundleDiscount,
       shipping,
       total,
       paymentMethod: paymentMethod || "الدفع عند الاستلام",
@@ -538,7 +567,12 @@ class StoreDatabase {
         enableSoundAlerts: true,
         heroDiscountPercent: 45,
         offerPopupEnabled: false,
-        offerPopupText: "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!"
+        offerPopupText: "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!",
+        offerPopupImage: "",
+        bundleOfferEnabled: false,
+        bundleProductIds: [],
+        bundlePrice: 0,
+        bundleQuantity: 3
       };
     }
     return this.data.settings;

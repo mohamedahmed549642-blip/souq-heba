@@ -22,7 +22,9 @@ export function ShopProvider({ children }) {
   // Hero banner discount % (editable from admin settings; 45 is the fallback)
   const [heroDiscountPercent, setHeroDiscountPercent] = useState(45);
   // Offer popup (admin-toggled announcement shown to storefront visitors)
-  const [offerPopup, setOfferPopup] = useState({ enabled: false, text: '' });
+  const [offerPopup, setOfferPopup] = useState({ enabled: false, text: '', image: '' });
+  // Bundle offer ("N items for a fixed price" on admin-selected products)
+  const [bundleOffer, setBundleOffer] = useState({ enabled: false, productIds: [], price: 0, quantity: 3 });
   const [orders, setOrders] = useState([]);
   const [inventoryLogs, setInventoryLogs] = useState([]);
   const [stats, setStats] = useState(null);
@@ -320,7 +322,19 @@ export function ShopProvider({ children }) {
         setHeroDiscountPercent(data.heroDiscountPercent);
       }
       if (data.success && typeof data.offerPopupEnabled === 'boolean') {
-        setOfferPopup({ enabled: data.offerPopupEnabled, text: data.offerPopupText || '' });
+        setOfferPopup({
+          enabled: data.offerPopupEnabled,
+          text: data.offerPopupText || '',
+          image: typeof data.offerPopupImage === 'string' ? data.offerPopupImage : ''
+        });
+      }
+      if (data.success && typeof data.bundleOfferEnabled === 'boolean') {
+        setBundleOffer({
+          enabled: data.bundleOfferEnabled,
+          productIds: Array.isArray(data.bundleProductIds) ? data.bundleProductIds : [],
+          price: Number(data.bundlePrice) || 0,
+          quantity: Number(data.bundleQuantity) || 3
+        });
       }
     } catch (err) {
       console.warn('API settings error', err);
@@ -743,6 +757,7 @@ export function ShopProvider({ children }) {
         removeCategory,
         heroDiscountPercent,
         offerPopup,
+        bundleOffer,
         fetchCategories,
         addProduct,
         updateProduct,

@@ -4,9 +4,10 @@ import confetti from 'canvas-confetti';
 import { useShop } from '../context/ShopContext';
 import { EGYPT_GOVERNORATES, getShippingFee } from '../data/egyptGovernorates';
 import { formatCurrency } from '../utils/format';
+import { computeBundleOffer } from '../utils/bundleOffer';
 
 export default function CheckoutModal() {
-  const { isCheckoutOpen, setIsCheckoutOpen, cart, placeOrder } = useShop();
+  const { isCheckoutOpen, setIsCheckoutOpen, cart, placeOrder, bundleOffer } = useShop();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -29,11 +30,13 @@ export default function CheckoutModal() {
     return sum + price * item.quantity;
   }, 0);
 
+  // عرض «N قطع بسعر ثابت» — يطبق تلقائياً على منتجات العرض المختارة
+  const bundle = computeBundleOffer(cart, bundleOffer);
   // رسوم الشحن: مجانية إذا كانت كل منتجات الطلب «توصيل مجاني»،
   // وإلا 90 ج.م لمعظم المحافظات و120 ج.م للصعيد والبحر الأحمر وسيناء
   const allItemsFreeShipping = cart.length > 0 && cart.every(item => item.shippingType === 'free');
   const shipping = allItemsFreeShipping ? 0 : (formData.city ? getShippingFee(formData.city) : null);
-  const total = subtotal + (shipping ?? 0);
+  const total = subtotal - bundle.discount + (shipping ?? 0);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -388,6 +391,14 @@ export default function CheckoutModal() {
                     <span className="font-bold text-slate-700">المجموع الفرعي</span>
                     <span className="font-bold text-slate-800">{formatCurrency(subtotal)}</span>
                   </div>
+                  {bundle.discount > 0 && (
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-bold text-emerald-700">
+                        🎁 عرض {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)}
+                      </span>
+                      <span className="font-black text-emerald-700">-{formatCurrency(bundle.discount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-slate-700 flex items-center gap-1">
                       <Truck className="w-3.5 h-3.5 text-slate-400" />

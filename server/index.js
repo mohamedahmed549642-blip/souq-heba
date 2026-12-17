@@ -323,7 +323,27 @@ app.get('/api/settings', async (req, res) => {
     const offerPopupEnabled = settings.offerPopupEnabled === true;
     const offerPopupText = String(settings.offerPopupText || '').trim().slice(0, 300) ||
       "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!";
-    res.json({ success: true, heroDiscountPercent, offerPopupEnabled, offerPopupText });
+    // Popup image: only data-URL images pass through (never external/script URLs),
+    // capped to keep the settings document well under Firestore's 1 MiB limit.
+    const rawPopupImage = String(settings.offerPopupImage || '');
+    const offerPopupImage = rawPopupImage.startsWith('data:image/') ? rawPopupImage.slice(0, 1000000) : '';
+    const bundleOfferEnabled = settings.bundleOfferEnabled === true;
+    const bundleProductIds = Array.isArray(settings.bundleProductIds)
+      ? settings.bundleProductIds.filter(id => typeof id === 'string').slice(0, 200)
+      : [];
+    const bundlePrice = Math.max(0, Number(settings.bundlePrice) || 0);
+    const bundleQuantity = Math.min(10, Math.max(2, Math.round(Number(settings.bundleQuantity) || 3)));
+    res.json({
+      success: true,
+      heroDiscountPercent,
+      offerPopupEnabled,
+      offerPopupText,
+      offerPopupImage,
+      bundleOfferEnabled,
+      bundleProductIds,
+      bundlePrice,
+      bundleQuantity
+    });
   } catch (err) {
     console.error("GET /api/settings error:", err.message);
     res.status(500).json({ success: false, error: err.message });

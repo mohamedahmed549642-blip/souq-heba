@@ -11,10 +11,14 @@ import {
   Radio,
   Sparkles,
   HelpCircle,
-  Tag
+  Tag,
+  Gift,
+  ImagePlus
 } from 'lucide-react';
 import { useShop } from '../../context/ShopContext';
 import { playOrderNotificationSound, vibrateMobileDevice } from '../../utils/notifications';
+import { formatCurrency } from '../../utils/format';
+import { compressImage } from '../../utils/compressImage';
 
 export default function AdminNotificationSettings() {
   const {
@@ -22,7 +26,8 @@ export default function AdminNotificationSettings() {
     updateAdminSettings,
     testAdminNotification,
     pushPermission,
-    enablePushNotifications
+    enablePushNotifications,
+    products
   } = useShop();
 
   const [formData, setFormData] = useState(() => {
@@ -84,7 +89,40 @@ export default function AdminNotificationSettings() {
     } catch {}
     return '';
   });
+  // Optional image shown inside the offer popup (base64, compressed client-side)
+  const [offerPopupImage, setOfferPopupImage] = useState('');
+  const [popupImageLoaded, setPopupImageLoaded] = useState(false);
+  const handlePopupImageSelect = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ''; // allow re-selecting the same file
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('يرجى اختيار ملف صورة صالح (JPG أو PNG أو WEBP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        // Firestore docs are capped at 1 MiB — shrink the photo first
+        const compressed = await compressImage(ev.target.result);
+        setOfferPopupImage(compressed);
+      } catch {
+        alert('تعذر معالجة الصورة — جرّب صورة أخرى.');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
   const [storefrontSaved, setStorefrontSaved] = useState(false);
+
+  // Bundle offer ("N items for a fixed price" on admin-selected products)
+  const [bundleEnabled, setBundleEnabled] = useState(false);
+  const [bundlePrice, setBundlePrice] = useState('');
+  const [bundleProductIds, setBundleProductIds] = useState([]);
+  const toggleBundleProduct = (id) => {
+    setBundleProductIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
 
   // Load storefront settings from server once they arrive
   useEffect(() => {
@@ -98,6 +136,16 @@ export default function AdminNotificationSettings() {
     if (adminSettings.offerPopupText) {
       setOfferPopupText(prev => prev || adminSettings.offerPopupText);
     }
+    // Load the popup image once from the server (never overwrite local edits)
+    if (!popupImageLoaded && adminSettings.offerPopupImage !== undefined) {
+      setOfferPopupImage(adminSettings.offerPopupImage || '');
+      setPopupImageLoaded(true);
+    }
+    if (adminSettings.bundleOfferEnabled !== undefined) {
+      setBundleEnabled(adminSettings.bundleOfferEnabled === true);
+      setBundlePrice(adminSettings.bundlePrice ? String(adminSettings.bundlePrice) : '');
+      setBundleProductIds(Array.isArray(adminSettings.bundleProductIds) ? adminSettings.bundleProductIds : []);
+    }
   }, [adminSettings, heroDiscount]);
 
   const handleSaveStorefrontSettings = async () => {
@@ -105,11 +153,20 @@ export default function AdminNotificationSettings() {
     setHeroDiscount(val);
     const text = String(offerPopupText || '').trim().slice(0, 300);
     setOfferPopupText(text);
+    const price = Math.max(0, Number(bundlePrice) || 0);
+    if (bundleEnabled && (price <= 0 || bundleProductIds.length === 0)) {
+      alert('لتفعيل عرض «3 قطع بسعر ثابت» يجب كتابة سعر العرض واختيار منتج واحد على الأقل من القائمة.');
+      return;
+    }
     try {
       await updateAdminSettings({
         heroDiscountPercent: val,
         offerPopupEnabled: offerPopupEnabled === true,
-        offerPopupText: text
+        offerPopupText: text,
+        offerPopupImage: offerPopupImage.startsWith('data:image/') ? offerPopupImage : '',
+        bundleOfferEnabled: bundleEnabled === true,
+        bundlePrice: price,
+        bundleProductIds: bundleProductIds
       });
       setStorefrontSaved(true);
       setTimeout(() => setStorefrontSaved(false), 4000);
@@ -470,6 +527,125 @@ export default function AdminNotificationSettings() {
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-600 resize-none"
             />
           </div>
+
+          {/* صورة النافذة المنبثقة (اختياري) */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              صورة داخل النافذة المنبثقة (اختياري)
+            </label>
+            {offerPopupImage ? (
+              <div className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50">
+                <img
+                  src={offerPopupImage}
+                  alt="معاينة صورة النافذة المنبثقة"
+                  className="w-20 h-20 object-contain rounded-xl border border-slate-200 bg-white"
+                />
+                <div className="flex flex-col gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    ستظهر الصورة أعلى رسالة العرض داخل النافذة
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOfferPopupImage('')}
+                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition cursor-pointer w-fit"
+                  >
+                    إزالة الصورة
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label className="flex items-center gap-2 px-4 py-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:border-emerald-500 hover:bg-emerald-50/50 text-xs font-bold text-slate-600 transition cursor-pointer w-fit">
+                <ImagePlus className="w-4 h-4 text-emerald-600" />
+                <span>اختيار صورة للنافذة المنبثقة</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePopupImageSelect}
+                  className="hidden"
+                />
+              </label>
+            )}
+            <span className="text-[11px] text-slate-500 block mt-1">
+              تُضغط الصورة تلقائياً قبل الحفظ. اتركها فارغة لعرض أيقونة العرض الافتراضية.
+            </span>
+          </div>
+
+          {/* عرض «3 قطع بسعر ثابت» */}
+          <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-slate-50">
+            <div>
+              <span className="text-xs font-bold text-slate-800 block flex items-center gap-1.5">
+                <Gift className="w-4 h-4 text-emerald-600" />
+                عرض «3 قطع بسعر ثابت»
+              </span>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                العميل يشتري 3 قطع من المنتجات المختارة أدناه بسعر العرض — يطبق تلقائياً في السلة
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBundleEnabled(!bundleEnabled)}
+              title={bundleEnabled ? 'مفعل — اضغط للإيقاف' : 'متوقف — اضغط للتفعيل'}
+              className={`relative w-14 h-8 rounded-full transition cursor-pointer shrink-0 ${
+                bundleEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+              }`}
+            >
+              <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${
+                bundleEnabled ? 'right-1' : 'right-7'
+              }`} />
+            </button>
+          </div>
+
+          {bundleEnabled && (
+            <div className="space-y-4 p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  سعر العرض للـ 3 قطع (ج.م) *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  inputMode="numeric"
+                  value={bundlePrice}
+                  onChange={(e) => setBundlePrice(e.target.value)}
+                  placeholder="مثال: 900"
+                  className="w-full sm:max-w-xs px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                />
+                <span className="text-[11px] text-slate-500 block mt-1">
+                  مثال: إذا كانت القطعة 400 ج.م اجعل سعر العرض 900 ج.م — العميل يوفر 300 ج.م عند شراء 3 قطع.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  المنتجات المشاركة في العرض * (تم اختيار {bundleProductIds.length} منتج)
+                </label>
+                <div className="max-h-52 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
+                  {products.map(p => (
+                    <label
+                      key={p.id}
+                      className="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-slate-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={bundleProductIds.includes(p.id)}
+                        onChange={() => toggleBundleProduct(p.id)}
+                        className="w-4 h-4 accent-emerald-600 cursor-pointer shrink-0"
+                      />
+                      <span className="text-xs font-bold text-slate-800 truncate flex-1">
+                        {p.name}
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-mono shrink-0">
+                        {formatCurrency(p.salePrice !== null ? p.salePrice : p.price)}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <span className="text-[11px] text-slate-500 block mt-1">
+                  يمكن للعميل اختيار أي 3 قطع من هذه المنتجات (بنفس المنتج أو خليط منها).
+                </span>
+              </div>
+            </div>
+          )}
 
           {storefrontSaved && (
             <div className="p-3 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">

@@ -59,9 +59,17 @@ export default function OfferPopup() {
         </button>
 
         <div className="relative flex flex-col items-center text-center">
-          <div className="w-14 h-14 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center">
-            <Zap className="w-7 h-7 text-orange-400" />
-          </div>
+          {offerPopup.image ? (
+            <img
+              src={offerPopup.image}
+              alt="عرض خاص من سوق هبة"
+              className="w-full max-h-44 sm:max-h-52 object-contain rounded-2xl border border-white/10 bg-white/5"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center">
+              <Zap className="w-7 h-7 text-orange-400" />
+            </div>
+          )}
           <span className="mt-3 text-[11px] font-bold text-orange-400 tracking-wider select-none">
             • عرض خاص لفترة محدودة •
           </span>
