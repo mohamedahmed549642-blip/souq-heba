@@ -333,7 +333,8 @@ export function ShopProvider({ children }) {
           enabled: data.bundleOfferEnabled,
           productIds: Array.isArray(data.bundleProductIds) ? data.bundleProductIds : [],
           price: Number(data.bundlePrice) || 0,
-          quantity: Number(data.bundleQuantity) || 3
+          quantity: Number(data.bundleQuantity) || 3,
+          showInPopup: data.bundleShowInPopup === true
         });
       }
     } catch (err) {

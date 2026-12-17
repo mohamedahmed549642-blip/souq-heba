@@ -118,6 +118,8 @@ export default function AdminNotificationSettings() {
   const [bundleEnabled, setBundleEnabled] = useState(false);
   const [bundlePrice, setBundlePrice] = useState('');
   const [bundleProductIds, setBundleProductIds] = useState([]);
+  const [bundleQuantity, setBundleQuantity] = useState(3);
+  const [bundleShowInPopup, setBundleShowInPopup] = useState(false);
   const toggleBundleProduct = (id) => {
     setBundleProductIds(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
@@ -145,6 +147,12 @@ export default function AdminNotificationSettings() {
       setBundleEnabled(adminSettings.bundleOfferEnabled === true);
       setBundlePrice(adminSettings.bundlePrice ? String(adminSettings.bundlePrice) : '');
       setBundleProductIds(Array.isArray(adminSettings.bundleProductIds) ? adminSettings.bundleProductIds : []);
+      if (adminSettings.bundleQuantity !== undefined) {
+        setBundleQuantity(Math.min(10, Math.max(2, Math.round(Number(adminSettings.bundleQuantity) || 3))));
+      }
+      if (adminSettings.bundleShowInPopup !== undefined) {
+        setBundleShowInPopup(adminSettings.bundleShowInPopup === true);
+      }
     }
   }, [adminSettings, heroDiscount]);
 
@@ -154,8 +162,10 @@ export default function AdminNotificationSettings() {
     const text = String(offerPopupText || '').trim().slice(0, 300);
     setOfferPopupText(text);
     const price = Math.max(0, Number(bundlePrice) || 0);
+    const qty = Math.min(10, Math.max(2, Math.round(Number(bundleQuantity) || 3)));
+    setBundleQuantity(qty);
     if (bundleEnabled && (price <= 0 || bundleProductIds.length === 0)) {
-      alert('لتفعيل عرض «3 قطع بسعر ثابت» يجب كتابة سعر العرض واختيار منتج واحد على الأقل من القائمة.');
+      alert('لتفعيل عرض «قطع بسعر ثابت» يجب كتابة سعر العرض واختيار منتج واحد على الأقل من القائمة.');
       return;
     }
     try {
@@ -166,7 +176,9 @@ export default function AdminNotificationSettings() {
         offerPopupImage: offerPopupImage.startsWith('data:image/') ? offerPopupImage : '',
         bundleOfferEnabled: bundleEnabled === true,
         bundlePrice: price,
-        bundleProductIds: bundleProductIds
+        bundleProductIds: bundleProductIds,
+        bundleQuantity: qty,
+        bundleShowInPopup: bundleShowInPopup === true
       });
       setStorefrontSaved(true);
       setTimeout(() => setStorefrontSaved(false), 4000);
@@ -570,15 +582,15 @@ export default function AdminNotificationSettings() {
             </span>
           </div>
 
-          {/* عرض «3 قطع بسعر ثابت» */}
+          {/* عرض «N قطع بسعر ثابت» */}
           <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-slate-50">
             <div>
               <span className="text-xs font-bold text-slate-800 block flex items-center gap-1.5">
                 <Gift className="w-4 h-4 text-emerald-600" />
-                عرض «3 قطع بسعر ثابت»
+                عرض «{bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} بسعر ثابت»
               </span>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                العميل يشتري 3 قطع من المنتجات المختارة أدناه بسعر العرض — يطبق تلقائياً في السلة
+                العميل يشتري {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من المنتجات المختارة أدناه بسعر العرض — يطبق تلقائياً في السلة
               </span>
             </div>
             <button
@@ -599,7 +611,24 @@ export default function AdminNotificationSettings() {
             <div className="space-y-4 p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  سعر العرض للـ 3 قطع (ج.م) *
+                  عدد القطع في العرض (من 2 إلى 10) *
+                </label>
+                <input
+                  type="number"
+                  min="2"
+                  max="10"
+                  inputMode="numeric"
+                  value={bundleQuantity}
+                  onChange={(e) => setBundleQuantity(
+                    e.target.value === '' ? '' : Math.min(10, Math.max(2, Number(e.target.value)))
+                  )}
+                  className="w-full sm:max-w-xs px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  سعر العرض للـ {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} (ج.م) *
                 </label>
                 <input
                   type="number"
@@ -611,8 +640,31 @@ export default function AdminNotificationSettings() {
                   className="w-full sm:max-w-xs px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                 />
                 <span className="text-[11px] text-slate-500 block mt-1">
-                  مثال: إذا كانت القطعة 400 ج.م اجعل سعر العرض 900 ج.م — العميل يوفر 300 ج.م عند شراء 3 قطع.
+                  مثال: إذا كانت القطعة 400 ج.م وعدد القطع 3، اجعل سعر العرض 900 ج.م — العميل يوفر 300 ج.م.
                 </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-slate-50">
+                <div>
+                  <span className="text-xs font-bold text-slate-800 block">
+                    إظهار العرض داخل النافذة المنبثقة
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                    يظهر شريط العرض داخل نافذة العروض المنبثقة للعملاء مع رسالتك
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBundleShowInPopup(!bundleShowInPopup)}
+                  title={bundleShowInPopup ? 'مفعل — اضغط للإيقاف' : 'متوقف — اضغط للتفعيل'}
+                  className={`relative w-14 h-8 rounded-full transition cursor-pointer shrink-0 ${
+                    bundleShowInPopup ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${
+                    bundleShowInPopup ? 'right-1' : 'right-7'
+                  }`} />
+                </button>
               </div>
 
               <div>
@@ -641,7 +693,7 @@ export default function AdminNotificationSettings() {
                   ))}
                 </div>
                 <span className="text-[11px] text-slate-500 block mt-1">
-                  يمكن للعميل اختيار أي 3 قطع من هذه المنتجات (بنفس المنتج أو خليط منها).
+                  يمكن للعميل اختيار أي {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من هذه المنتجات (بنفس المنتج أو خليط منها).
                 </span>
               </div>
             </div>

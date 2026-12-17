@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { X, Zap, ArrowLeft } from 'lucide-react';
+import { X, Zap, ArrowLeft, Gift } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
+import { formatCurrency } from '../utils/format';
 
 const SESSION_KEY = 'souq_heba_offer_popup_shown';
 
@@ -8,7 +9,7 @@ const SESSION_KEY = 'souq_heba_offer_popup_shown';
 // Shows once per browsing session, only after the page is ready
 // (never on top of the loading splash).
 export default function OfferPopup() {
-  const { offerPopup, showDeals, loading, products } = useShop();
+  const { offerPopup, bundleOffer, showDeals, loading, products } = useShop();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -76,6 +77,24 @@ export default function OfferPopup() {
           <h2 className="mt-1 text-lg sm:text-xl font-black text-white leading-relaxed">
             {offerPopup.text}
           </h2>
+
+          {/* شريط عرض «N قطع بسعر ثابت» داخل النافذة */}
+          {bundleOffer.enabled && bundleOffer.showInPopup && bundleOffer.price > 0 && bundleOffer.productIds.length > 0 && (
+            <div className="mt-3 w-full rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5 text-emerald-300" />
+              </div>
+              <div className="text-right leading-snug">
+                <span className="block text-[13px] font-black text-emerald-200">
+                  أي {bundleOffer.quantity === 2 ? 'قطعتين' : `${bundleOffer.quantity} قطع`} بـ {formatCurrency(bundleOffer.price)}
+                </span>
+                <span className="block text-[11px] text-emerald-300/80 mt-0.5">
+                  على منتجات مختارة — يُطبق تلقائياً في السلة
+                </span>
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={goDeals}

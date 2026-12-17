@@ -333,6 +333,7 @@ app.get('/api/settings', async (req, res) => {
       : [];
     const bundlePrice = Math.max(0, Number(settings.bundlePrice) || 0);
     const bundleQuantity = Math.min(10, Math.max(2, Math.round(Number(settings.bundleQuantity) || 3)));
+    const bundleShowInPopup = settings.bundleShowInPopup === true;
     res.json({
       success: true,
       heroDiscountPercent,
@@ -342,7 +343,8 @@ app.get('/api/settings', async (req, res) => {
       bundleOfferEnabled,
       bundleProductIds,
       bundlePrice,
-      bundleQuantity
+      bundleQuantity,
+      bundleShowInPopup
     });
   } catch (err) {
     console.error("GET /api/settings error:", err.message);

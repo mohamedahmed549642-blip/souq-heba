@@ -572,7 +572,8 @@ class StoreDatabase {
         bundleOfferEnabled: false,
         bundleProductIds: [],
         bundlePrice: 0,
-        bundleQuantity: 3
+        bundleQuantity: 3,
+        bundleShowInPopup: false
       };
     }
     return this.data.settings;
