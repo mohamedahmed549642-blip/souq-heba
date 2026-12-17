@@ -64,7 +64,8 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
     description: '',
     image: '',
     images: [],
-    status: 'active'
+    status: 'active',
+    shippingType: 'paid'
   });
 
   const openAddModal = () => {
@@ -86,7 +87,8 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
       description: '',
       image: '',
       images: [],
-      status: 'active'
+      status: 'active',
+      shippingType: 'paid'
     });
     setIsAddModalOpen(true);
   };
@@ -111,7 +113,8 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
       description: product.description || '',
       image: existingImages[0] || product.image || '',
       images: existingImages,
-      status: product.status || 'active'
+      status: product.status || 'active',
+      shippingType: product.shippingType || 'paid'
     });
     setIsAddModalOpen(true);
   };
@@ -992,6 +995,25 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
                       <option value="draft">مسودة / مخفي مؤقتاً</option>
                     </select>
                   </div>
+                </div>
+
+                {/* الشحن والتوصيل */}
+                <div className="pt-1">
+                  <label className="block text-sm font-bold text-slate-800 mb-1">
+                    الشحن والتوصيل لهذا المنتج
+                  </label>
+                  <select
+                    name="shippingType"
+                    value={formData.shippingType}
+                    onChange={handleChange}
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    <option value="paid">شحن مدفوع — 90 ج.م (120 ج.م للصعيد والبحر الأحمر وسيناء)</option>
+                    <option value="free">توصيل مجاني 🎉 (المنتج يشمل مصاريف الشحن)</option>
+                  </select>
+                  <span className="text-xs text-slate-500 mt-0.5 block">
+                    إذا كانت كل منتجات الطلب «توصيل مجاني» يصبح شحن الطلب بالكامل مجاناً.
+                  </span>
                 </div>
               </div>
 

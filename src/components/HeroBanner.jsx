@@ -3,7 +3,7 @@ import { ArrowLeft, Tag } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 
 export default function HeroBanner() {
-  const { showDeals } = useShop();
+  const { showDeals, heroDiscountPercent } = useShop();
 
   return (
     <div
@@ -28,7 +28,7 @@ export default function HeroBanner() {
 
         {/* العنوان البارز باللون البرتقالي الصريح والخط العريض */}
         <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[#ff5c26] uppercase my-1">
-          خصومات تصل حتى 45%
+          خصومات تصل حتى {heroDiscountPercent}%
         </h1>
 
         {/* النص الفرعي التوضيحي */}

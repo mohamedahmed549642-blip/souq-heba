@@ -10,7 +10,8 @@ import {
   MessageCircle,
   Radio,
   Sparkles,
-  HelpCircle
+  HelpCircle,
+  Tag
 } from 'lucide-react';
 import { useShop } from '../../context/ShopContext';
 import { playOrderNotificationSound, vibrateMobileDevice } from '../../utils/notifications';
@@ -52,6 +53,70 @@ export default function AdminNotificationSettings() {
   const [testResult, setTestResult] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showTelegramHelp, setShowTelegramHelp] = useState(false);
+
+  // Storefront display settings (hero discount % + offer popup; null = not yet loaded)
+  const [heroDiscount, setHeroDiscount] = useState(() => {
+    try {
+      const saved = localStorage.getItem('souq_heba_admin_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.heroDiscountPercent !== undefined) {
+          return Math.min(99, Math.max(0, Math.round(Number(parsed.heroDiscountPercent) || 0)));
+        }
+      }
+    } catch {}
+    return null;
+  });
+  const [offerPopupEnabled, setOfferPopupEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem('souq_heba_admin_settings');
+      if (saved) return JSON.parse(saved).offerPopupEnabled === true;
+    } catch {}
+    return false;
+  });
+  const [offerPopupText, setOfferPopupText] = useState(() => {
+    try {
+      const saved = localStorage.getItem('souq_heba_admin_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.offerPopupText) return parsed.offerPopupText;
+      }
+    } catch {}
+    return '';
+  });
+  const [storefrontSaved, setStorefrontSaved] = useState(false);
+
+  // Load storefront settings from server once they arrive
+  useEffect(() => {
+    if (!adminSettings) return;
+    if (heroDiscount === null && adminSettings.heroDiscountPercent !== undefined) {
+      setHeroDiscount(Math.min(99, Math.max(0, Math.round(Number(adminSettings.heroDiscountPercent) || 0))));
+    }
+    if (adminSettings.offerPopupEnabled !== undefined) {
+      setOfferPopupEnabled(adminSettings.offerPopupEnabled === true);
+    }
+    if (adminSettings.offerPopupText) {
+      setOfferPopupText(prev => prev || adminSettings.offerPopupText);
+    }
+  }, [adminSettings, heroDiscount]);
+
+  const handleSaveStorefrontSettings = async () => {
+    const val = Math.min(99, Math.max(0, Math.round(Number(heroDiscount) || 0)));
+    setHeroDiscount(val);
+    const text = String(offerPopupText || '').trim().slice(0, 300);
+    setOfferPopupText(text);
+    try {
+      await updateAdminSettings({
+        heroDiscountPercent: val,
+        offerPopupEnabled: offerPopupEnabled === true,
+        offerPopupText: text
+      });
+      setStorefrontSaved(true);
+      setTimeout(() => setStorefrontSaved(false), 4000);
+    } catch (err) {
+      alert(err.message || 'فشل حفظ إعدادات الواجهة');
+    }
+  };
 
   // Sync formData when server adminSettings finishes loading or updates
   useEffect(() => {
@@ -332,6 +397,94 @@ export default function AdminNotificationSettings() {
               </button>
             </div>
           </form>
+        </div>
+
+        {/* القسم 3: إعدادات واجهة المتجر (البانر + نافذة العروض المنبثقة) */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm space-y-5 lg:col-span-2">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <div className="w-10 h-10 rounded-2xl bg-orange-100 text-orange-700 flex items-center justify-center font-bold">
+              <Tag className="w-5 h-5 text-orange-600" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 text-base">
+                ٣. إعدادات واجهة المتجر
+              </h3>
+              <p className="text-xs text-slate-500">
+                نسبة خصم البانر الرئيسي ونافذة تنبيه العروض المنبثقة للعملاء
+              </p>
+            </div>
+          </div>
+
+          {/* نسبة الخصم في البانر */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              نسبة الخصم في البانر (%) — من 0 إلى 99
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="99"
+              inputMode="numeric"
+              value={heroDiscount === null ? 45 : heroDiscount}
+              onChange={(e) => setHeroDiscount(
+                e.target.value === '' ? '' : Math.min(99, Math.max(0, Number(e.target.value)))
+              )}
+              className="w-full sm:max-w-xs px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-600"
+            />
+          </div>
+
+          {/* نافذة العرض المنبثقة */}
+          <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-slate-100 bg-slate-50">
+            <div>
+              <span className="text-xs font-bold text-slate-800 block">
+                نافذة تنبيه العروض المنبثقة للعملاء
+              </span>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                عند التفعيل يظهر للزوار تنبيه منبثق بالعروض مرة واحدة في كل جلسة تسوق
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOfferPopupEnabled(!offerPopupEnabled)}
+              title={offerPopupEnabled ? 'مفعلة — اضغط للإيقاف' : 'متوقفة — اضغط للتفعيل'}
+              className={`relative w-14 h-8 rounded-full transition cursor-pointer shrink-0 ${
+                offerPopupEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+              }`}
+            >
+              <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${
+                offerPopupEnabled ? 'right-1' : 'right-7'
+              }`} />
+            </button>
+          </div>
+
+          {/* نص الرسالة المنبثقة */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              نص رسالة النافذة المنبثقة
+            </label>
+            <textarea
+              rows="2"
+              value={offerPopupText}
+              onChange={(e) => setOfferPopupText(e.target.value)}
+              placeholder="اتركه فارغاً لاستخدام النص الافتراضي: خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة!"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-600 resize-none"
+            />
+          </div>
+
+          {storefrontSaved && (
+            <div className="p-3 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              ✅ تم حفظ إعدادات الواجهة — ستظهر للعملاء فوراً!
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSaveStorefrontSettings}
+            disabled={heroDiscount === '' || heroDiscount === null}
+            className="py-3 px-5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer"
+          >
+            حفظ إعدادات الواجهة
+          </button>
         </div>
       </div>
     </div>

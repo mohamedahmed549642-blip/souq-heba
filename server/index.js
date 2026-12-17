@@ -314,6 +314,22 @@ app.post('/api/orders', async (req, res) => {
 });
 
 // --- ADMIN SETTINGS & REAL-TIME MOBILE NOTIFICATION CONFIG ---
+// GET /api/settings (public, storefront-safe: only non-sensitive display settings)
+app.get('/api/settings', async (req, res) => {
+  try {
+    const settings = await db.getSettings();
+    const raw = settings.heroDiscountPercent;
+    const heroDiscountPercent = Math.min(99, Math.max(0, Math.round(Number(raw ?? 45) || 0)));
+    const offerPopupEnabled = settings.offerPopupEnabled === true;
+    const offerPopupText = String(settings.offerPopupText || '').trim().slice(0, 300) ||
+      "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!";
+    res.json({ success: true, heroDiscountPercent, offerPopupEnabled, offerPopupText });
+  } catch (err) {
+    console.error("GET /api/settings error:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/admin/settings
 app.get('/api/admin/settings', async (req, res) => {
   try {

@@ -19,6 +19,10 @@ export function ShopProvider({ children }) {
     "منتجات سيناء الطبيعية",
     "إكسسوارات وهدايا"
   ]);
+  // Hero banner discount % (editable from admin settings; 45 is the fallback)
+  const [heroDiscountPercent, setHeroDiscountPercent] = useState(45);
+  // Offer popup (admin-toggled announcement shown to storefront visitors)
+  const [offerPopup, setOfferPopup] = useState({ enabled: false, text: '' });
   const [orders, setOrders] = useState([]);
   const [inventoryLogs, setInventoryLogs] = useState([]);
   const [stats, setStats] = useState(null);
@@ -306,6 +310,23 @@ export function ShopProvider({ children }) {
     }
   };
 
+  // Fetch storefront-safe display settings (hero banner discount % + offer popup)
+  const fetchStorefrontSettings = async () => {
+    try {
+      const res = await fetch('/api/settings');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && Number.isFinite(data.heroDiscountPercent)) {
+        setHeroDiscountPercent(data.heroDiscountPercent);
+      }
+      if (data.success && typeof data.offerPopupEnabled === 'boolean') {
+        setOfferPopup({ enabled: data.offerPopupEnabled, text: data.offerPopupText || '' });
+      }
+    } catch (err) {
+      console.warn('API settings error', err);
+    }
+  };
+
   const addCategory = async (name) => {
     const trimmed = String(name || '').trim();
     if (!trimmed) {
@@ -374,6 +395,7 @@ export function ShopProvider({ children }) {
     // Always fetch products and categories for all visitors
     fetchProducts();
     fetchCategories();
+    fetchStorefrontSettings();
 
     // STRICT PRIVACY & ISOLATION: Only poll orders & stats if on Admin Route and Authenticated
     if (isAdminRoute && isAdminAuthenticated) {
@@ -719,6 +741,8 @@ export function ShopProvider({ children }) {
         placeOrder,
         addCategory,
         removeCategory,
+        heroDiscountPercent,
+        offerPopup,
         fetchCategories,
         addProduct,
         updateProduct,

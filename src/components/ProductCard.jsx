@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus } from 'lucide-react';
+import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Plus, Minus, Truck } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
@@ -32,6 +32,14 @@ export default function ProductCard({ product }) {
         {discountPercent > 0 && (
           <span className="bg-rose-500 text-white text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg shadow-sm">
             خصم {discountPercent}%
+          </span>
+        )}
+
+        {/* شارة التوصيل المجاني */}
+        {product.shippingType === 'free' && (
+          <span className="inline-flex items-center gap-1 bg-emerald-600 text-white text-[9px] sm:text-[11px] font-extrabold px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg shadow-sm">
+            <Truck className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+            <span>توصيل مجاني</span>
           </span>
         )}
 

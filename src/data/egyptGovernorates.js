@@ -27,3 +27,28 @@ export const EGYPT_GOVERNORATES = [
   "مطروح والساحل الشمالي",
   "الوادي الجديد"
 ];
+// --- رسوم الشحن (ج.م) حسب المحافظة ---
+// 90 ج.م لجميع المحافظات، و120 ج.م لمحافظات الصعيد والبحر الأحمر وسيناء
+export const STANDARD_SHIPPING_FEE = 90;
+export const REMOTE_SHIPPING_FEE = 120;
+
+// المحافظات البعيدة (شحن 120 ج.م): صعيد مصر + البحر الأحمر + شمال وجنوب سيناء
+export const REMOTE_GOVERNORATES = [
+  "الفيوم",
+  "بني سويف",
+  "المنيا",
+  "أسيوط",
+  "سوهاج",
+  "قنا",
+  "الأقصر",
+  "أسوان",
+  "البحر الأحمر (الغردقة)",
+  "شمال سيناء",
+  "جنوب سيناء (شرم الشيخ)"
+];
+
+export function getShippingFee(governorate) {
+  return REMOTE_GOVERNORATES.includes(governorate)
+    ? REMOTE_SHIPPING_FEE
+    : STANDARD_SHIPPING_FEE;
+}

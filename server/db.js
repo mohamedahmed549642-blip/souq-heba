@@ -138,6 +138,7 @@ class StoreDatabase {
       image: images[0] || product.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80",
       images,
       status: product.status || "active",
+      shippingType: product.shippingType === 'free' ? 'free' : 'paid',
       createdAt: new Date().toISOString()
     };
 
@@ -183,6 +184,9 @@ class StoreDatabase {
       costPrice: updates.costPrice !== undefined ? parseFloat(updates.costPrice) : current.costPrice,
       stock: newStock,
       lowStockThreshold: updates.lowStockThreshold !== undefined ? parseInt(updates.lowStockThreshold, 10) : current.lowStockThreshold,
+      shippingType: updates.shippingType !== undefined
+        ? (updates.shippingType === 'free' ? 'free' : 'paid')
+        : (current.shippingType || 'paid'),
       updatedAt: new Date().toISOString()
     };
 
@@ -307,9 +311,17 @@ class StoreDatabase {
   }
 
   // --- ORDERS & CHECKOUT WITH AUTOMATIC STOCK DECREMENT ---
+
+  // Shipping fees (source of truth — mirrors src/data/egyptGovernorates.js):
+  // 90 EGP for most of Egypt, 120 EGP for Upper Egypt / Red Sea / Sinai zones.
+  // Substring keys so variants like "البحر الأحمر (الغردقة)" still match.
+  static SHIPPING_STANDARD = 90;
+  static SHIPPING_REMOTE = 120;
+  static REMOTE_GOVERNORATE_KEYS = ['فيوم', 'بني سويف', 'منيا', 'أسيوط', 'سوهاج', 'قنا', 'أقصر', 'أسوان', 'بحر أحمر', 'سيناء'];
+
   async createOrder(orderData) {
     await this.ensureSync();
-    const { customer, items, paymentMethod, notes, discount = 0, shipping = 0 } = orderData;
+    const { customer, items, paymentMethod, notes, discount = 0 } = orderData;
 
     if (!items || !items.length) {
       throw new Error("لا يمكن إتمام طلب فارغ بدون منتجات");
@@ -343,6 +355,22 @@ class StoreDatabase {
       };
     });
 
+    // --- Shipping fee (server-side source of truth) ---
+    // The client's shipping value is ignored: the fee is always recomputed here
+    // from the chosen governorate and the products' delivery settings.
+    // 90 EGP for most of Egypt, 120 EGP for Upper Egypt / Red Sea / Sinai.
+    // Orders containing ONLY free-delivery products ship for free.
+    const governorate = orderData.governorate || customer.governorate || customer.city || "";
+    const allFreeShipping = processedItems.every(line => {
+      const p = this.data.products.find(pr => pr.id === line.id);
+      return p && p.shippingType === 'free';
+    });
+    const shipping = allFreeShipping
+      ? 0
+      : (StoreDatabase.REMOTE_GOVERNORATE_KEYS.some(key => governorate.includes(key))
+          ? StoreDatabase.SHIPPING_REMOTE
+          : StoreDatabase.SHIPPING_STANDARD);
+
     const total = Math.max(0, subtotal - discount + shipping);
     const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
     const trackingNumber = "SH-2026-" + Math.floor(1000 + Math.random() * 9000);
@@ -371,6 +399,7 @@ class StoreDatabase {
       id: orderId,
       trackingNumber,
       customer,
+      governorate,
       items: processedItems,
       subtotal,
       discount,
@@ -506,7 +535,10 @@ class StoreDatabase {
         telegramBotToken: "",
         telegramChatId: "",
         notifyOnNewOrder: true,
-        enableSoundAlerts: true
+        enableSoundAlerts: true,
+        heroDiscountPercent: 45,
+        offerPopupEnabled: false,
+        offerPopupText: "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!"
       };
     }
     return this.data.settings;

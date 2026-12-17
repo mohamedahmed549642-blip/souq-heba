@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, CheckCircle, Truck, Banknote, ShieldCheck, ArrowLeft, Printer, MapPin, Phone } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useShop } from '../context/ShopContext';
-import { EGYPT_GOVERNORATES } from '../data/egyptGovernorates';
+import { EGYPT_GOVERNORATES, getShippingFee } from '../data/egyptGovernorates';
 import { formatCurrency } from '../utils/format';
 
 export default function CheckoutModal() {
@@ -12,7 +12,7 @@ export default function CheckoutModal() {
     name: '',
     phone: '',
     email: '',
-    city: 'القاهرة',
+    city: '',
     address: '',
     paymentMethod: 'الدفع عند الاستلام نقداً (كاش)',
     notes: ''
@@ -29,8 +29,11 @@ export default function CheckoutModal() {
     return sum + price * item.quantity;
   }, 0);
 
-  const shipping = subtotal >= 1000 || subtotal === 0 ? 0 : 50;
-  const total = subtotal + shipping;
+  // رسوم الشحن: مجانية إذا كانت كل منتجات الطلب «توصيل مجاني»،
+  // وإلا 90 ج.م لمعظم المحافظات و120 ج.م للصعيد والبحر الأحمر وسيناء
+  const allItemsFreeShipping = cart.length > 0 && cart.every(item => item.shippingType === 'free');
+  const shipping = allItemsFreeShipping ? 0 : (formData.city ? getShippingFee(formData.city) : null);
+  const total = subtotal + (shipping ?? 0);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -43,6 +46,11 @@ export default function CheckoutModal() {
 
     if (!formData.name.trim() || !formData.phone.trim() || !formData.address.trim()) {
       setErrorMessage('يرجى تعبئة الاسم الكامل، رقم الجوال المصري، وعنوان التوصيل بالتفصيل.');
+      return;
+    }
+
+    if (!formData.city) {
+      setErrorMessage('يرجى اختيار محافظتك أولاً — رسوم الشحن 90 ج.م لمعظم المحافظات و120 ج.م لمحافظات الصعيد والبحر الأحمر وسيناء.');
       return;
     }
 
@@ -63,7 +71,8 @@ export default function CheckoutModal() {
         paymentMethod: 'الدفع عند الاستلام نقداً (كاش)',
         notes: formData.notes,
         discount: 0,
-        shipping: shipping
+        governorate: formData.city,
+        shipping: shipping ?? 0
       };
 
       const order = await placeOrder(orderPayload);
@@ -285,10 +294,12 @@ export default function CheckoutModal() {
                     </label>
                     <select
                       name="city"
+                      required
                       value={formData.city}
                       onChange={handleChange}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-bold text-slate-800"
                     >
+                      <option value="" disabled>— اختر محافظتك —</option>
                       {EGYPT_GOVERNORATES.map(gov => (
                         <option key={gov} value={gov}>
                           محافظة {gov}
@@ -372,9 +383,30 @@ export default function CheckoutModal() {
                   ))}
                 </div>
 
-                <div className="border-t border-slate-200 mt-3 pt-2 flex justify-between items-baseline">
-                  <span className="text-sm font-bold text-slate-800">المبلغ المستحق للدفع نقداً (كاش)</span>
-                  <span className="text-lg font-black text-slate-900">{formatCurrency(total)}</span>
+                <div className="border-t border-slate-200 mt-3 pt-2 space-y-1.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-700">المجموع الفرعي</span>
+                    <span className="font-bold text-slate-800">{formatCurrency(subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-slate-700 flex items-center gap-1">
+                      <Truck className="w-3.5 h-3.5 text-slate-400" />
+                      رسوم الشحن {formData.city ? `إلى ${formData.city}` : ''}
+                    </span>
+                    <span className="font-bold">
+                      {shipping === null ? (
+                        <span className="text-amber-600">اختر المحافظة أولاً</span>
+                      ) : shipping === 0 ? (
+                        <span className="text-emerald-600 font-black">توصيل مجاني 🎉</span>
+                      ) : (
+                        <span className="text-slate-800">{formatCurrency(shipping)}</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-200 pt-2 flex justify-between items-baseline">
+                    <span className="text-sm font-bold text-slate-800">المبلغ المستحق للدفع نقداً (كاش)</span>
+                    <span className="text-lg font-black text-slate-900">{formatCurrency(total)}</span>
+                  </div>
                 </div>
               </div>
 

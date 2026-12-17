@@ -175,6 +175,11 @@ export default function ProductModal() {
                   <CheckCircle className="w-4 h-4" /> متوفر في المخزون ({product.stock} قطع جاهزة للشحن)
                 </span>
               )}
+              {product.shippingType === 'free' && (
+                <span className="text-emerald-600 font-bold flex items-center gap-1.5 mt-1">
+                  <Truck className="w-4 h-4" /> توصيل مجاني لهذا المنتج 🎉
+                </span>
+              )}
             </div>
           </div>
 

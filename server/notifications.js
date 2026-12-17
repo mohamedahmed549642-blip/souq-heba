@@ -35,6 +35,7 @@ export async function sendAdminOrderNotifications(order, customSettings = {}) {
 
 👤 <b>العميل:</b> ${escapeHtml(order.customer?.name)}
 📱 <b>الهاتف:</b> <a href="tel:${escapeHtml(order.customer?.phone)}">${escapeHtml(order.customer?.phone)}</a>
+🗺️ <b>المحافظة:</b> ${escapeHtml(order.governorate || 'غير محددة')}
 📍 <b>العنوان:</b> ${escapeHtml(order.customer?.address)}
 
 💵 <b>المبلغ المستحق (كاش):</b> <b>${Number(order.total).toLocaleString('en-US')} ج.م</b>

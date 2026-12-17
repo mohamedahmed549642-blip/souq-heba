@@ -22,8 +22,11 @@ export default function CartDrawer() {
   }, 0);
 
   const discountAmount = 0;
-  const shippingAmount = subtotal >= 1000 || subtotal === 0 ? 0 : 50;
-  const grandTotal = Math.max(0, subtotal - discountAmount + shippingAmount);
+  // رسوم الشحن تُحدد في خطوة الدفع بعد اختيار المحافظة
+  // (90 ج.م لمعظم المحافظات — 120 ج.م للصعيد والبحر الأحمر وسيناء)
+  const allItemsFreeShipping = cart.length > 0 && cart.every(item => item.shippingType === 'free');
+  const estimatedShipping = allItemsFreeShipping ? 0 : 90;
+  const grandTotal = Math.max(0, subtotal - discountAmount + estimatedShipping);
 
   const handleProceedCheckout = () => {
     setIsCartOpen(false);
@@ -158,17 +161,17 @@ export default function CartDrawer() {
               </div>
 
               <div className="flex justify-between">
-                <span>الشحن السريع (محافظات مصر)</span>
+                <span>الشحن (يُحدد باختيار المحافظة)</span>
                 <span className="font-semibold">
-                  {shippingAmount === 0 ? (
-                    <span className="text-emerald-600 font-bold uppercase text-[10px]">مجاني للطلبات فوق 1,000 ج.م</span>
+                  {allItemsFreeShipping ? (
+                    <span className="text-emerald-600 font-bold">توصيل مجاني 🎉</span>
                   ) : (
-                    formatCurrency(shippingAmount)
+                    <span>90 – 120 ج.م</span>
                   )}
                 </span>
               </div>
               <div className="border-t border-slate-200 pt-2 flex justify-between text-sm sm:text-base font-black text-slate-900">
-                <span>الإجمالي النهائي</span>
+                <span>{allItemsFreeShipping ? 'الإجمالي النهائي' : 'الإجمالي المبدئي (بشحن 90 ج.م)'}</span>
                 <span>{formatCurrency(grandTotal)}</span>
               </div>
             </div>
