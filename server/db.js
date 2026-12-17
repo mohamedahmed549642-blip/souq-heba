@@ -385,16 +385,26 @@ class StoreDatabase {
     const bundlePrice = Number(settings.bundlePrice) || 0;
     const bundleIds = Array.isArray(settings.bundleProductIds) ? settings.bundleProductIds : [];
     if (settings.bundleOfferEnabled === true && bundlePrice > 0 && bundleIds.length > 0) {
-      const units = [];
+      // "N DIFFERENT products for a fixed price" (mirrors
+      // src/utils/bundleOffer.js). Each bundle takes one unit each from
+      // bundleQty distinct participating products — multiple units of the
+      // same product never pair together. Greedy by largest remaining
+      // count (ties → higher unit price) maximizes bundle count and
+      // savings; a bundle only applies when cheaper than the units' sum.
+      const poolMap = new Map();
       for (const line of processedItems) {
-        if (bundleIds.includes(line.id)) {
-          for (let i = 0; i < line.quantity; i++) units.push(line.price);
-        }
+        if (!bundleIds.includes(line.id) || line.quantity <= 0) continue;
+        const entry = poolMap.get(line.id) || { count: 0, unitPrice: line.price };
+        entry.count += line.quantity;
+        poolMap.set(line.id, entry);
       }
-      units.sort((a, b) => b - a);
-      const bundleCount = Math.floor(units.length / bundleQty);
-      for (let i = 0; i < bundleCount; i++) {
-        const setSum = units.slice(i * bundleQty, (i + 1) * bundleQty).reduce((s, v) => s + v, 0);
+      const pool = [...poolMap.values()];
+      for (;;) {
+        const avail = pool.filter(p => p.count > 0)
+          .sort((a, b) => b.count - a.count || b.unitPrice - a.unitPrice);
+        if (avail.length < bundleQty) break;
+        const setSum = avail.slice(0, bundleQty).reduce((s, p) => s + p.unitPrice, 0);
+        for (let i = 0; i < bundleQty; i++) avail[i].count--;
         if (bundlePrice < setSum) bundleDiscount += setSum - bundlePrice;
       }
     }

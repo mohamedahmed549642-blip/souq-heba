@@ -3,9 +3,13 @@
 // the server always recomputes the discount from these same rules,
 // so the client copy is display-only and can never inflate a total.
 //
-// Rule: "N items for a fixed price" on admin-selected participating
-// products. Bundles form from the most expensive qualifying units;
-// a bundle only applies when it is cheaper than the units' normal sum.
+// Rule: "N DIFFERENT products for a fixed price" on admin-selected
+// participating products. Each bundle takes one unit each from N
+// distinct products — multiple units of the same product never pair
+// together. Bundles form greedily from the products with the largest
+// remaining counts (ties → higher unit price first), which maximizes
+// the bundle count and prefers the most expensive units per bundle.
+// A bundle only applies when it is cheaper than the units' normal sum.
 export function computeBundleOffer(cartItems, bundle) {
   const empty = { discount: 0, bundles: 0, qualifyingUnits: 0, shortfall: 0 };
   if (!bundle || bundle.enabled !== true || !Array.isArray(cartItems) || cartItems.length === 0) {
@@ -17,28 +21,39 @@ export function computeBundleOffer(cartItems, bundle) {
   const ids = Array.isArray(bundle.productIds) ? bundle.productIds : [];
   if (price <= 0 || ids.length === 0) return empty;
 
-  // One entry per physical unit (unit price = sale price when set)
-  const units = [];
+  // One pool entry per participating product (unit price = sale price when
+  // set). Duplicate cart lines for the same product merge into one entry.
+  const poolMap = new Map();
+  let qualifyingUnits = 0;
   for (const item of cartItems) {
-    if (!ids.includes(item.id)) continue;
+    if (!ids.includes(item.id) || item.quantity <= 0) continue;
     const unit = item.salePrice !== null ? item.salePrice : item.price;
-    for (let i = 0; i < item.quantity; i++) units.push(Number(unit) || 0);
+    const entry = poolMap.get(item.id) || { count: 0, unitPrice: Number(unit) || 0 };
+    entry.count += item.quantity;
+    poolMap.set(item.id, entry);
+    qualifyingUnits += item.quantity;
   }
+  const pool = [...poolMap.values()];
 
-  units.sort((a, b) => b - a);
-  const bundles = Math.floor(units.length / qty);
+  let bundles = 0;
   let discount = 0;
-  for (let i = 0; i < bundles; i++) {
-    const setSum = units.slice(i * qty, (i + 1) * qty).reduce((s, v) => s + v, 0);
+  for (;;) {
+    const avail = pool.filter(p => p.count > 0)
+      .sort((a, b) => b.count - a.count || b.unitPrice - a.unitPrice);
+    if (avail.length < qty) break;
+    const setSum = avail.slice(0, qty).reduce((s, p) => s + p.unitPrice, 0);
+    for (let i = 0; i < qty; i++) avail[i].count--;
+    bundles++;
     if (price < setSum) discount += setSum - price;
   }
 
-  const leftover = units.length % qty;
+  // How many more units — each from a DIFFERENT participating product —
+  // complete the NEXT bundle (nudge hint)
+  const remaining = pool.filter(p => p.count > 0).length;
   return {
     discount,
     bundles,
-    qualifyingUnits: units.length,
-    // How many more qualifying units complete the NEXT bundle (nudge hint)
-    shortfall: units.length > 0 && leftover !== 0 ? qty - leftover : 0
+    qualifyingUnits,
+    shortfall: remaining > 0 ? qty - remaining : 0
   };
 }

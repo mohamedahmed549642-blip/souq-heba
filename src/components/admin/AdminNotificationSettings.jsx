@@ -590,7 +590,7 @@ export default function AdminNotificationSettings() {
                 عرض «{bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} بسعر ثابت»
               </span>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                العميل يشتري {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من المنتجات المختارة أدناه بسعر العرض — يطبق تلقائياً في السلة
+                العميل يشتري {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من منتجات مختلفة من المختارة أدناه بسعر العرض — يطبق تلقائياً في السلة
               </span>
             </div>
             <button
@@ -693,7 +693,7 @@ export default function AdminNotificationSettings() {
                   ))}
                 </div>
                 <span className="text-[11px] text-slate-500 block mt-1">
-                  يمكن للعميل اختيار أي {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من هذه المنتجات (بنفس المنتج أو خليط منها).
+                  يجب أن تكون {bundleQuantity} {bundleQuantity === 2 ? 'قطعتين' : 'قطع'} من منتجات مختلفة — منتج واحد من كل منتج من هذه القائمة.
                 </span>
               </div>
             </div>

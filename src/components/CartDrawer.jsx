@@ -176,7 +176,7 @@ export default function CartDrawer() {
               {bundle.discount === 0 && bundle.shortfall > 0 && (
                 <div className="flex justify-between text-amber-600">
                   <span className="font-bold">
-                    🎁 أضف {bundle.shortfall} {bundle.shortfall === 1 ? 'قطعة' : 'قطع'} من منتجات العرض لتحصل على {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)}
+                    🎁 أضف {bundle.shortfall} {bundle.shortfall === 1 ? 'قطعة' : 'قطع'} من منتجات مختلفة من العرض لتحصل على {bundleOffer.quantity} بـ {formatCurrency(bundleOffer.price)}
                   </span>
                 </div>
               )}
