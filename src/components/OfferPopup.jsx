@@ -86,10 +86,10 @@ export default function OfferPopup() {
               </div>
               <div className="text-right leading-snug">
                 <span className="block text-[13px] font-black text-emerald-200">
-                  أي {bundleOffer.quantity === 2 ? 'قطعتين' : `${bundleOffer.quantity} قطع`} بـ {formatCurrency(bundleOffer.price)}
+                  {bundleOffer.quantity === 2 ? 'قطعتين' : `${bundleOffer.quantity} قطع`} بـ {formatCurrency(bundleOffer.price)}
                 </span>
                 <span className="block text-[11px] text-emerald-300/80 mt-0.5">
-                  على منتجات مختارة — يُطبق تلقائياً في السلة
+                  يُطبق تلقائياً في السلة
                 </span>
               </div>
             </div>
