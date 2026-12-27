@@ -1,4 +1,14 @@
-const BASE = 'https://souq-heba-six.vercel.app';
+// Full test suite for Souq Heba (Supabase backend).
+// Run: node scripts/full-test-suite.mjs
+// Set TEST_BASE_URL to test a local server instead of the Vercel deployment.
+// Optional: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (env) enable auth tests
+// and test-order cleanup directly in Postgres.
+
+const BASE = process.env.TEST_BASE_URL || 'https://souq-heba-six.vercel.app';
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || '';
+
 let pass = 0, fail = 0;
 const results = [];
 function report(name, ok, detail = '') {
@@ -30,8 +40,7 @@ if (assetMatch) {
   bundle = await bundleRes.text();
 }
 report('Bundle: rating strings removed', bundle.length > 0 && !bundle.includes('تقييم حقيقي'));
-report('Bundle: EU project config present', bundle.includes('souq-heba-eu'));
-report('Bundle: legacy storage app present', bundle.includes('legacy-storage'));
+report('Bundle: Firebase fully removed', bundle.length > 0 && !bundle.includes('firestore') && !bundle.includes('firebase'));
 report('Bundle: admin email present', bundle.includes('admin@souqheba.com'));
 
 // --- 3-9. GET endpoints ---
@@ -53,6 +62,9 @@ report('GET /api/stats', stats.status === 200 && stats.data && stats.data.succes
 const settings = await j('GET', '/api/admin/settings');
 report('GET /api/admin/settings', settings.status === 200 && settings.data && !!settings.data.settings);
 
+const publicSettings = await j('GET', '/api/settings');
+report('GET /api/settings (public)', publicSettings.status === 200 && publicSettings.data && publicSettings.data.success !== false);
+
 const logs = await j('GET', '/api/inventory/logs');
 const logList = Array.isArray(logs.data) ? logs.data : logs.data.logs || [];
 report('GET /api/inventory/logs', logs.status === 200, `count=${logList.length}`);
@@ -69,7 +81,7 @@ report('PUT /api/products/:id (edit)', put.status === 200 && put.data && put.dat
 const checkList = await j('GET', '/api/products');
 const checkProducts = Array.isArray(checkList.data) ? checkList.data : checkList.data.products || [];
 const afterEdit = checkProducts.find(p => p.id === testProduct.id);
-report('Edit persisted in Firestore', Boolean(afterEdit && (afterEdit.description || '').includes(marker)));
+report('Edit persisted in Postgres', Boolean(afterEdit && (afterEdit.description || '').includes(marker)));
 const revert = await j('PUT', `/api/products/${testProduct.id}`, { ...testProduct, description: origDesc });
 report('Edit reverted', revert.status === 200 && revert.data && revert.data.success);
 
@@ -123,43 +135,61 @@ report('Checkout decremented stock', stockAfter === stockBefore - 1, `${stockBef
 const orderCheck = await j('GET', `/api/orders/${orderId}`);
 report('GET /api/orders/:id (new order visible)', orderCheck.status === 200);
 
-// --- 14. Upload endpoint ---
-// NOTE: /api/upload cannot work on Vercel (read-only filesystem, EROFS).
-// Photos are stored as compressed base64 data URLs in the product doc instead.
+// --- 14. Upload endpoint (now persists to Supabase Storage) ---
 const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAABJm2gAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const upload = await j('POST', '/api/upload', { image: tinyPng, filename: 'fulltest' });
-report('POST /api/upload (read-only FS on Vercel — expected to fail)', upload.status !== 200 || !(upload.data && upload.data.success));
+const uploadedUrl = upload.data && upload.data.url || '';
+const uploadOk = upload.status === 200 && upload.data && upload.data.success && /^https?:\/\//.test(uploadedUrl);
+report('POST /api/upload (Supabase Storage)', uploadOk, uploadedUrl.slice(0, 80));
+if (uploadOk) {
+  const imgRes = await fetch(uploadedUrl);
+  report('Uploaded image is publicly accessible', imgRes.status === 200, `status=${imgRes.status}`);
+}
 
-// --- 15. Auth: signup + login + delete ---
-const KEY = 'AIzaSyD4jCZT5zemkMWCNMPpvbMwCv8_T8-Adeo';
-const email = `fulltest-${Date.now()}@souqheba.com`;
-const passw = 'Fulltest-123456';
-const su = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: passw, returnSecureToken: true }) });
-const suj = await su.json();
-report('Auth: signup', Boolean(suj.idToken));
-const si = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: passw, returnSecureToken: true }) });
-const sij = await si.json();
-report('Auth: login', Boolean(sij.idToken));
-const delAcc = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: suj.idToken }) });
-const delj = await delAcc.json();
-report('Auth: account deleted', Boolean(delj.kind));
+// --- 15. Auth: Supabase (signup + login + delete) ---
+if (SUPABASE_URL && ANON_KEY && SERVICE_KEY) {
+  const email = `fulltest-${Date.now()}@souqheba.com`;
+  const passw = 'Fulltest-123456';
+  const authHeaders = { 'Content-Type': 'application/json', apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` };
+  const su = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ email, password: passw })
+  });
+  const suj = await su.json();
+  report('Auth: signup', Boolean(suj.user || suj.access_token), suj.msg || suj.error?.message || '');
+  const si = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ email, password: passw })
+  });
+  const sij = await si.json();
+  report('Auth: login', Boolean(sij.access_token));
+  if (suj.user?.id) {
+    const delAcc = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${suj.user.id}`, {
+      method: 'DELETE',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` }
+    });
+    report('Auth: account deleted', delAcc.ok, `status=${delAcc.status}`);
+  }
+} else {
+  report('Auth: signup+login+delete (skipped — set SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY)', true, 'SKIPPED');
+}
 
-// --- 16. Firebase Storage (client photo-upload path) ---
-// NOTE: Storage was never provisioned on the legacy souq-heba project — new
-// buckets require the Blaze billing plan (project is on free Spark). Uploads
-// fail fast and the client falls back to compressed base64 data URLs.
-const stRes = await fetch('https://firebasestorage.googleapis.com/v0/b/souq-heba.firebasestorage.app/o?uploadType=media&name=fulltest-probe.png', {
-  method: 'POST',
-  headers: { 'Content-Type': 'image/png' },
-  body: Buffer.from('iVBORw0KGgoAAAABJm2gAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
-});
-report('Storage: bucket not provisioned (expected 404, base64 fallback in use)', stRes.status === 404);
+// --- 16. Old admin password login must be gone ---
+const oldLogin = await j('POST', '/api/admin/login', { password: 'admin123' });
+report('Old ADMIN_PASSWORD login removed', oldLogin.status === 404, `status=${oldLogin.status}`);
 
 // --- 17. Self-cleanup: remove the test order and restore stock ---
 if (orderId) {
-  const FS = 'https://firestore.googleapis.com/v1/projects/souq-heba-eu/databases/(default)/documents';
-  const delOrder = await fetch(`${FS}/orders/${orderId}?key=${KEY}`, { method: 'DELETE' });
-  report('Cleanup: test order deleted from Firestore', delOrder.ok);
+  if (SUPABASE_URL && SERVICE_KEY) {
+    const { createClient } = await import('@supabase/supabase-js');
+    const supabase = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    const { error } = await supabase.from('orders').delete().eq('id', orderId);
+    report('Cleanup: test order deleted from Postgres', !error, error ? error.message : orderId);
+  } else {
+    report('Cleanup: test order deleted (skipped — no service key; delete manually)', true, `orderId=${orderId}`);
+  }
   for (const item of orderPayload.items) {
     const restock = await j('PATCH', `/api/products/${item.id}/stock`, { change: item.quantity, reason: 'fulltest cleanup' });
     report(`Cleanup: stock +${item.quantity} restored for ${item.id}`, restock.status === 200 && restock.data && restock.data.success);

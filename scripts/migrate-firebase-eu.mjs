@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 
 const OLD_CONFIG = {
-  apiKey: 'AIzaSyBkmyVjSnofyWpAqGUISmwdAyOZmKhuSsw',
+  apiKey: process.env.VITE_FIREBASE_API_KEY_OLD || '',
   authDomain: 'souq-heba.firebaseapp.com',
   projectId: 'souq-heba',
   storageBucket: 'souq-heba.firebasestorage.app',
@@ -25,7 +25,7 @@ const OLD_CONFIG = {
 };
 
 const NEW_CONFIG = {
-  apiKey: 'AIzaSyD4jCZT5zemkMWCNMPpvbMwCv8_T8-Adeo',
+  apiKey: process.env.VITE_FIREBASE_API_KEY || '',
   authDomain: 'souq-heba-eu.firebaseapp.com',
   projectId: 'souq-heba-eu',
   storageBucket: 'souq-heba-eu.firebasestorage.app',

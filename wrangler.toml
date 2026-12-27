@@ -1,0 +1,20 @@
+# Cloudflare Workers configuration — Express app via nodejs_compat.
+# Docs: https://developers.cloudflare.com/workers/tutorials/deploy-an-express-app/
+name = "souq-heba"
+main = "worker.js"
+account_id = "7648562fd1e4273342f5c65db1a062e7"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat_v2", "enable_nodejs_http_server_modules"]
+
+# Frontend static assets (Vite build output) are served by Cloudflare's asset
+# layer directly (no Worker invocation). /api/* requests hit the Worker
+# (Express) first. SPA fallback routes unknown paths to index.html.
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Non-secret config. The service-role key is a SECRET, set once with:
+#   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+[vars]
+SUPABASE_URL = "https://lppxhobggledxazorlhr.supabase.co"

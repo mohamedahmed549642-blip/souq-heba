@@ -20,7 +20,6 @@ import {
 import { useShop } from '../../context/ShopContext';
 import { PRESET_IMAGES } from '../../data/presetImages';
 import { formatCurrency } from '../../utils/format';
-import { uploadImageToFirebase } from '../../firebase';
 import { compressImage, compressGallery } from '../../utils/compressImage';
 
 export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
@@ -177,20 +176,13 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
       reader.onload = async (event) => {
         const base64Data = event.target.result;
         try {
-          // Shrink the photo first: Firestore documents are capped at 1 MiB
-          // and base64 photos are stored directly inside the product document
+          // Shrink the photo first to keep uploads fast
           const compressedData = await compressImage(base64Data);
           let uploadedUrl = null;
 
-          // 1. Try uploading to Firebase Storage first
+          // Upload via the server — it persists the file to Supabase Storage
+          // (works on Vercel, unlike the old local-disk writes)
           try {
-            uploadedUrl = await uploadImageToFirebase(compressedData, file.name);
-          } catch (firebaseErr) {
-            console.warn('Firebase Storage attempt skipped:', firebaseErr);
-          }
-
-          // 2. Fall back to local server upload API if Firebase Storage not active
-          if (!uploadedUrl) {
             const res = await fetch('/api/upload', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -203,11 +195,13 @@ export default function AdminProducts({ isAddModalOpen, setIsAddModalOpen }) {
             if (data.success) {
               uploadedUrl = data.url;
             }
+          } catch (uploadErr) {
+            console.warn('Server upload failed, using client data URL fallback:', uploadErr);
           }
 
           resolve(uploadedUrl || compressedData);
         } catch (err) {
-          console.warn('Upload API failed, using client data URL fallback:', err);
+          console.warn('Upload failed, using client data URL fallback:', err);
           resolve(base64Data);
         }
       };

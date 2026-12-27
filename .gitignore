@@ -108,3 +108,13 @@ next-env.d.ts
 .security/
 .vercel
 .env*
+.dev.vars
+.wrangler
+
+# Handoff doc contains all credentials - never commit or push
+PROJECT-STATUS.md
+dist-worker/
+scripts/deploy-new-vercel.cmd
+
+# Supabase CLI temp files
+supabase/.temp/

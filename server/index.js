@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { db } from './db.js';
+import { supabase, STORAGE_PUBLIC_PREFIX } from './supabase.js';
 
 import { sendAdminOrderNotifications } from './notifications.js';
 
@@ -13,47 +14,32 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Uploads directory
+// Uploads directory (local-disk fallback only — primary storage is Supabase)
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+try {
+  // On Cloudflare Workers there is no filesystem — skip silently
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+} catch (e) {
+  console.warn('⚠️ Local uploads directory unavailable (read-only/Workers runtime):', e.message);
 }
 
-// Admin Password (default: admin123)
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+// NOTE: Admin authentication is now exclusively Supabase Auth (email/password)
+// on the frontend. The old separate ADMIN_PASSWORD env-var login was removed.
 
 app.use(cors());
 // Support generous payload limit for device picture uploads
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
-// Serve uploaded device images statically
+// Serve uploaded device images statically (local-disk fallback)
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// --- ADMIN LOGIN ROUTE ---
-app.post('/api/admin/login', (req, res) => {
-  const { password } = req.body;
-  if (!password) {
-    return res.status(400).json({ success: false, error: 'يرجى إدخال كلمة المرور' });
-  }
-
-  if (password === ADMIN_PASSWORD) {
-    const token = 'admin_session_' + Date.now() + '_' + Math.random().toString(36).substring(2);
-    return res.json({
-      success: true,
-      message: 'تم تسجيل الدخول بنجاح',
-      token
-    });
-  } else {
-    return res.status(401).json({
-      success: false,
-      error: 'كلمة المرور غير صحيحة، يرجى المحاولة مرة أخرى'
-    });
-  }
-});
-
 // --- FILE UPLOAD FROM DEVICE ROUTE ---
-app.post('/api/upload', (req, res) => {
+// Uploads to Supabase Storage (persistent, survives serverless restarts).
+// Falls back to the local disk (dev only — Vercel's filesystem is read-only).
+app.post('/api/upload', async (req, res) => {
   try {
     const { image, filename } = req.body;
     if (!image) {
@@ -81,8 +67,26 @@ app.post('/api/upload', (req, res) => {
 
     const cleanBaseName = (filename || 'item').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '').slice(0, 30);
     const uniqueFileName = `photo_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}.${ext}`;
-    const filePath = path.join(UPLOADS_DIR, uniqueFileName);
 
+    // 1. Primary: Supabase Storage (persistent across serverless instances)
+    const { error: uploadError } = await supabase.storage
+      .from('product-images')
+      .upload(uniqueFileName, buffer, { contentType: mimeType, upsert: false });
+
+    if (!uploadError) {
+      const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(uniqueFileName);
+      console.log(`✅ [upload] Supabase Storage: ${uniqueFileName} (${buffer.length} bytes)`);
+      return res.json({
+        success: true,
+        url: urlData.publicUrl,
+        filename: uniqueFileName,
+        message: 'تم رفع الصورة وحفظها بنجاح'
+      });
+    }
+    console.warn('⚠️ [upload] Supabase Storage failed, trying local disk:', uploadError.message);
+
+    // 2. Fallback: local disk (dev only — not persistent on Vercel)
+    const filePath = path.join(UPLOADS_DIR, uniqueFileName);
     fs.writeFileSync(filePath, buffer);
 
     const publicUrl = `/uploads/${uniqueFileName}`;
@@ -90,7 +94,7 @@ app.post('/api/upload', (req, res) => {
       success: true,
       url: publicUrl,
       filename: uniqueFileName,
-      message: 'تم رفع الصورة وحفظها بنجاح'
+      message: 'تم رفع الصورة وحفظها بنجاح (محلياً)'
     });
   } catch (err) {
     console.error("Upload error:", err);
@@ -323,10 +327,13 @@ app.get('/api/settings', async (req, res) => {
     const offerPopupEnabled = settings.offerPopupEnabled === true;
     const offerPopupText = String(settings.offerPopupText || '').trim().slice(0, 300) ||
       "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!";
-    // Popup image: only data-URL images pass through (never external/script URLs),
-    // capped to keep the settings document well under Firestore's 1 MiB limit.
+    // Popup image: only data-URL images or Supabase Storage URLs pass through
+    // (never external/script URLs). Data-URLs are capped at ~1 MB; storage
+    // URLs are preferred (the image lives in Supabase Storage, not the DB).
     const rawPopupImage = String(settings.offerPopupImage || '');
-    const offerPopupImage = rawPopupImage.startsWith('data:image/') ? rawPopupImage.slice(0, 1000000) : '';
+    const isDataUrl = rawPopupImage.startsWith('data:image/') && rawPopupImage.length <= 1000000;
+    const isStorageUrl = Boolean(STORAGE_PUBLIC_PREFIX) && rawPopupImage.startsWith(STORAGE_PUBLIC_PREFIX);
+    const offerPopupImage = (isDataUrl || isStorageUrl) ? rawPopupImage : '';
     const bundleOfferEnabled = settings.bundleOfferEnabled === true;
     const bundleProductIds = Array.isArray(settings.bundleProductIds)
       ? settings.bundleProductIds.filter(id => typeof id === 'string').slice(0, 200)
@@ -465,6 +472,8 @@ app.get('*', (req, res, next) => {
   });
 });
 
+// On Cloudflare Workers (nodejs_compat) listen() is intercepted by workerd —
+// the port acts only as a routing key for httpServerHandler (see worker.js).
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`🛍️ Souq Heba Server is running on http://localhost:${PORT}`);

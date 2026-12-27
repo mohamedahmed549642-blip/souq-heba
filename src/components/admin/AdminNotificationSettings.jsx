@@ -103,8 +103,23 @@ export default function AdminNotificationSettings() {
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
-        // Firestore docs are capped at 1 MiB — shrink the photo first
+        // Shrink the photo first, then persist it via the server
+        // (Supabase Storage) so the DB stores a short URL, not a base64 blob
         const compressed = await compressImage(ev.target.result);
+        try {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: compressed, filename: 'popup' })
+          });
+          const data = await res.json();
+          if (data.success && data.url) {
+            setOfferPopupImage(data.url);
+            return;
+          }
+        } catch (uploadErr) {
+          console.warn('Popup image server upload failed, using data URL fallback:', uploadErr);
+        }
         setOfferPopupImage(compressed);
       } catch {
         alert('تعذر معالجة الصورة — جرّب صورة أخرى.');
@@ -173,7 +188,10 @@ export default function AdminNotificationSettings() {
         heroDiscountPercent: val,
         offerPopupEnabled: offerPopupEnabled === true,
         offerPopupText: text,
-        offerPopupImage: offerPopupImage.startsWith('data:image/') ? offerPopupImage : '',
+        offerPopupImage: offerPopupImage.startsWith('data:image/') ||
+          /^https?:\/\//.test(offerPopupImage) || offerPopupImage.startsWith('/uploads/')
+          ? offerPopupImage
+          : '',
         bundleOfferEnabled: bundleEnabled === true,
         bundlePrice: price,
         bundleProductIds: bundleProductIds,
@@ -509,7 +527,7 @@ export default function AdminNotificationSettings() {
                 نافذة تنبيه العروض المنبثقة للعملاء
               </span>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                عند التفعيل يظهر للزوار تنبيه منبثق بالعروض مرة واحدة في كل جلسة تسوق
+                عند التفعيل يظهر للزوار تنبيه منبثق بالعروض مع كل تحميل للصفحة
               </span>
             </div>
             <button

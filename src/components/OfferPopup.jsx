@@ -3,10 +3,8 @@ import { X, Zap, ArrowLeft, Gift } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
-const SESSION_KEY = 'souq_heba_offer_popup_shown';
-
 // Admin-toggled offer announcement popup for the storefront.
-// Shows once per browsing session, only after the page is ready
+// Shows on every page load (refresh), only after the page is ready
 // (never on top of the loading splash).
 export default function OfferPopup() {
   const { offerPopup, bundleOffer, showDeals, loading, products } = useShop();
@@ -16,15 +14,8 @@ export default function OfferPopup() {
     if (!offerPopup.enabled || !offerPopup.text) return;
     if (loading || products.length === 0) return;
 
-    // Once per browsing session
-    let alreadyShown = false;
-    try { alreadyShown = sessionStorage.getItem(SESSION_KEY) === '1'; } catch {}
-    if (alreadyShown) return;
-
-    const t = setTimeout(() => {
-      setVisible(true);
-      try { sessionStorage.setItem(SESSION_KEY, '1'); } catch {}
-    }, 900);
+    // Show on every page load (per store owner's request, 2026-12-18)
+    const t = setTimeout(() => setVisible(true), 900);
     return () => clearTimeout(t);
   }, [offerPopup.enabled, offerPopup.text, loading, products.length]);
 

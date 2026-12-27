@@ -1,121 +1,121 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getDoc, listDocs, setDoc, deleteDoc } from './firestore-rest.js';
+import { supabase, unwrap } from './supabase.js';
 import { DEFAULT_PRODUCTS, CATEGORIES } from './data/defaultProducts.js';
+
+// Supabase Postgres (EU region, same as the Vercel deployment) is the single
+// source of truth. The old Firestore cache + 3s sync layer is gone: every
+// method reads/writes Postgres directly through the service-role client.
+// Inventory audit logs remain in-memory + store.json (ephemeral by design).
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'store.json');
 
-// Firestore (souq-heba-eu, EU region) is accessed via ./firestore-rest.js —
-// plain HTTPS REST calls. The firebase-js-sdk's gRPC transport intermittently
-// fails its TLS handshake on Vercel and silently breaks sync ("client is
-// offline"); REST has no channel state and is fully reliable in serverless.
-
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+// Ensure data directory exists (skipped silently on read-only/Workers runtimes)
+try {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+} catch (e) {
+  console.warn('⚠️ Local data directory unavailable (read-only/Workers runtime):', e.message);
 }
 
-function getInitialData() {
+// Whitelist of columns actually present in Postgres — protects updates from
+// unknown fields sent by clients (e.g. stockChangeReason) which would make
+// PostgREST fail with "column not found".
+const PRODUCT_COLUMNS = [
+  'id', 'sku', 'name', 'nameEn', 'category', 'price', 'salePrice', 'costPrice',
+  'stock', 'lowStockThreshold', 'rating', 'reviewsCount', 'description',
+  'image', 'images', 'status', 'shippingType', 'createdAt', 'updatedAt'
+];
+const SETTINGS_COLUMNS = [
+  'adminPhone', 'telegramBotToken', 'telegramChatId', 'notifyOnNewOrder',
+  'enableSoundAlerts', 'heroDiscountPercent', 'offerPopupEnabled',
+  'offerPopupText', 'offerPopupImage', 'bundleOfferEnabled',
+  'bundleProductIds', 'bundlePrice', 'bundleQuantity', 'bundleShowInPopup'
+];
+
+function pickColumns(obj, columns) {
+  const out = {};
+  for (const key of columns) {
+    if (obj && obj[key] !== undefined) out[key] = obj[key];
+  }
+  return out;
+}
+
+function getDefaultSettings() {
   return {
-    products: [...DEFAULT_PRODUCTS],
-    orders: [],
-    inventoryLogs: [],
-    settings: {
-      adminPhone: "01000000000",
-      telegramBotToken: "",
-      telegramChatId: "",
-      notifyOnNewOrder: true,
-      enableSoundAlerts: true
-    },
-    categories: CATEGORIES.filter(c => c !== 'جميع الأقسام')
+    adminPhone: "01000000000",
+    telegramBotToken: "",
+    telegramChatId: "",
+    notifyOnNewOrder: true,
+    enableSoundAlerts: true,
+    heroDiscountPercent: 45,
+    offerPopupEnabled: false,
+    offerPopupText: "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!",
+    offerPopupImage: "",
+    bundleOfferEnabled: false,
+    bundleProductIds: [],
+    bundlePrice: 0,
+    bundleQuantity: 3,
+    bundleShowInPopup: false
   };
+}
+
+function getDefaultCategories() {
+  return CATEGORIES.filter(c => c !== 'جميع الأقسام');
 }
 
 class StoreDatabase {
   constructor() {
-    this.data = this.read();
-    this.lastSync = 0;
-    this.syncFromFirestore();
+    // Only inventory audit logs are persisted locally (ephemeral, capped)
+    this.inventoryLogs = this.readLogs();
   }
 
-  async syncFromFirestore() {
-    try {
-      // 1. Sync Orders from Cloud Firestore
-      // (always overwrite — Firestore is the source of truth, including when empty,
-      //  otherwise deletions made on another lambda instance would never clear)
-      this.data.orders = await listDocs('orders', 'createdAt desc');
+  // --- LOCAL PERSISTENCE (inventory logs only) ---
 
-      // 2. Sync Products from Cloud Firestore
-      this.data.products = await listDocs('products');
-
-      // 3. Sync Settings from Cloud Firestore
-      const settings = await getDoc('settings', 'admin');
-      if (settings) {
-        this.data.settings = { ...this.data.settings, ...settings };
-      }
-
-      // 4. Sync Categories from Cloud Firestore
-      const categories = await getDoc('categories', 'list');
-      if (categories && Array.isArray(categories.items)) {
-        this.data.categories = categories.items;
-        // The list doc exists in Firestore — an intentionally empty list
-        // must NOT fall back to the seeded defaults (admin deleted them all)
-        this.categoriesFromCloud = true;
-      }
-
-      this.lastSync = Date.now();
-      this.write(this.data);
-    } catch (e) {
-      console.warn("Firestore sync warning:", e.message);
-    }
-  }
-
-  async ensureSync() {
-    if (Date.now() - this.lastSync > 3000) {
-      await this.syncFromFirestore();
-    }
-  }
-
-  read() {
+  readLogs() {
     try {
       if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
-        return JSON.parse(raw);
+        const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+        if (Array.isArray(raw.inventoryLogs)) return raw.inventoryLogs;
       }
     } catch (e) {
-      console.error("Error reading database, resetting to initial defaults:", e);
+      console.error("Error reading local logs, starting empty:", e.message);
     }
-    const initial = getInitialData();
-    this.write(initial);
-    return initial;
+    return [];
   }
 
-  write(data) {
-    this.data = data;
+  writeLogs() {
     try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+      fs.writeFileSync(DB_FILE, JSON.stringify({ inventoryLogs: this.inventoryLogs }, null, 2), 'utf-8');
     } catch (e) {
       // In read-only serverless filesystems (e.g. Vercel), catch write errors gracefully
     }
   }
 
   // --- PRODUCTS ---
+
   async getProducts() {
-    await this.ensureSync();
-    return this.data.products;
+    const rows = await unwrap(
+      await supabase.from('products').select('*').order('createdAt', { ascending: false }),
+      'getProducts'
+    );
+    return rows || [];
   }
 
   async getProductById(id) {
-    await this.ensureSync();
-    return this.data.products.find(p => p.id === id);
+    const row = await unwrap(
+      await supabase.from('products').select('*').eq('id', id).maybeSingle(),
+      'getProductById'
+    );
+    return row;
   }
 
   async addProduct(product) {
-    await this.ensureSync();
     const id = "prod-" + Date.now();
     // Multi-image gallery: images[] holds all photos, image is the main (first) one
     const images = Array.isArray(product.images) && product.images.length
@@ -142,7 +142,10 @@ class StoreDatabase {
       createdAt: new Date().toISOString()
     };
 
-    this.data.products.unshift(newProduct);
+    const row = await unwrap(
+      await supabase.from('products').insert(pickColumns(newProduct, PRODUCT_COLUMNS)).select().single(),
+      'addProduct'
+    );
 
     // Log initial stock creation
     if (newProduct.stock > 0) {
@@ -158,21 +161,13 @@ class StoreDatabase {
       });
     }
 
-    this.write(this.data);
-    try {
-      await setDoc('products', newProduct.id, newProduct);
-    } catch (e) {
-      console.warn("Firestore addProduct error:", e.message);
-    }
-    return newProduct;
+    return row || newProduct;
   }
 
   async updateProduct(id, updates) {
-    await this.ensureSync();
-    const index = this.data.products.findIndex(p => p.id === id);
-    if (index === -1) return null;
+    const current = await this.getProductById(id);
+    if (!current) return null;
 
-    const current = this.data.products[index];
     const prevStock = current.stock;
     const newStock = updates.stock !== undefined ? parseInt(updates.stock, 10) : prevStock;
 
@@ -199,7 +194,10 @@ class StoreDatabase {
       }
     }
 
-    this.data.products[index] = updated;
+    const row = await unwrap(
+      await supabase.from('products').update(pickColumns(updated, PRODUCT_COLUMNS)).eq('id', id).select().single(),
+      'updateProduct'
+    );
 
     // If stock changed directly via product edit form, log it
     if (newStock !== prevStock) {
@@ -216,20 +214,16 @@ class StoreDatabase {
       });
     }
 
-    this.write(this.data);
-    try {
-      await setDoc('products', updated.id, updated);
-    } catch (e) {
-      console.warn("Firestore updateProduct error:", e.message);
-    }
-    return updated;
+    return row || updated;
   }
 
   async deleteProduct(id) {
-    await this.ensureSync();
-    const index = this.data.products.findIndex(p => p.id === id);
-    if (index === -1) return false;
-    const removed = this.data.products.splice(index, 1)[0];
+    const removed = await this.getProductById(id);
+    if (!removed) return false;
+    await unwrap(
+      await supabase.from('products').delete().eq('id', id),
+      'deleteProduct'
+    );
     this.addInventoryLog({
       productId: id,
       productName: removed.name,
@@ -240,19 +234,12 @@ class StoreDatabase {
       newStock: 0,
       reason: "حذف المنتج من الكتالوج بواسطة الإدارة"
     });
-    this.write(this.data);
-    try {
-      await deleteDoc('products', id);
-    } catch (e) {
-      console.warn("Firestore deleteProduct error:", e.message);
-    }
     return true;
   }
 
   // --- STOCK TRACKING & ADJUSTMENT ---
   async adjustStock(productId, change, reason = "تعديل يدوي", note = "") {
-    await this.ensureSync();
-    const product = this.data.products.find(p => p.id === productId);
+    const product = await this.getProductById(productId);
     if (!product) {
       throw new Error("المنتج غير موجود");
     }
@@ -260,8 +247,15 @@ class StoreDatabase {
     const previousStock = product.stock;
     const newStock = Math.max(0, previousStock + parseInt(change, 10));
 
-    product.stock = newStock;
-    product.updatedAt = new Date().toISOString();
+    const updated = {
+      ...product,
+      stock: newStock,
+      updatedAt: new Date().toISOString()
+    };
+    await unwrap(
+      await supabase.from('products').update(pickColumns(updated, PRODUCT_COLUMNS)).eq('id', productId),
+      'adjustStock'
+    );
 
     const log = this.addInventoryLog({
       productId,
@@ -274,13 +268,7 @@ class StoreDatabase {
       reason: note ? `${reason}: ${note}` : reason
     });
 
-    this.write(this.data);
-    try {
-      await setDoc('products', product.id, product);
-    } catch (e) {
-      console.warn("Firestore adjustStock error:", e.message);
-    }
-    return { product, log };
+    return { product: { ...updated }, log };
   }
 
   addInventoryLog({ productId, productName, sku, type, change, previousStock, newStock, reason }) {
@@ -296,18 +284,16 @@ class StoreDatabase {
       reason,
       timestamp: new Date().toISOString()
     };
-    if (!this.data.inventoryLogs) {
-      this.data.inventoryLogs = [];
+    this.inventoryLogs.unshift(log);
+    if (this.inventoryLogs.length > 500) {
+      this.inventoryLogs = this.inventoryLogs.slice(0, 500);
     }
-    this.data.inventoryLogs.unshift(log);
-    if (this.data.inventoryLogs.length > 500) {
-      this.data.inventoryLogs = this.data.inventoryLogs.slice(0, 500);
-    }
+    this.writeLogs();
     return log;
   }
 
   getInventoryLogs(limit = 100) {
-    return (this.data.inventoryLogs || []).slice(0, limit);
+    return (this.inventoryLogs || []).slice(0, limit);
   }
 
   // --- ORDERS & CHECKOUT WITH AUTOMATIC STOCK DECREMENT ---
@@ -320,7 +306,6 @@ class StoreDatabase {
   static REMOTE_GOVERNORATE_KEYS = ['فيوم', 'بني سويف', 'منيا', 'أسيوط', 'سوهاج', 'قنا', 'أقصر', 'أسوان', 'بحر أحمر', 'سيناء'];
 
   async createOrder(orderData) {
-    await this.ensureSync();
     const { customer, items, paymentMethod, notes } = orderData;
     // Discounts are computed server-side only (bundle offer) — a client's
     // discount value is never trusted, mirroring the tamper-proof shipping fee.
@@ -330,9 +315,17 @@ class StoreDatabase {
       throw new Error("لا يمكن إتمام طلب فارغ بدون منتجات");
     }
 
+    // Fetch all referenced products in one query
+    const itemIds = [...new Set(items.map(item => item.id))];
+    const products = await unwrap(
+      await supabase.from('products').select('*').in('id', itemIds),
+      'createOrder:fetchProducts'
+    );
+    const productMap = new Map((products || []).map(p => [p.id, p]));
+
     // Stock verification
     for (const item of items) {
-      const product = this.data.products.find(p => p.id === item.id);
+      const product = productMap.get(item.id);
       if (!product) {
         throw new Error(`المنتج "${item.name}" لم يعد متوفراً في المتجر.`);
       }
@@ -343,7 +336,7 @@ class StoreDatabase {
 
     let subtotal = 0;
     const processedItems = items.map(item => {
-      const product = this.data.products.find(p => p.id === item.id);
+      const product = productMap.get(item.id);
       const effectivePrice = product.salePrice !== null ? product.salePrice : product.price;
       const lineTotal = effectivePrice * item.quantity;
       subtotal += lineTotal;
@@ -365,7 +358,7 @@ class StoreDatabase {
     // Orders containing ONLY free-delivery products ship for free.
     const governorate = orderData.governorate || customer.governorate || customer.city || "";
     const allFreeShipping = processedItems.every(line => {
-      const p = this.data.products.find(pr => pr.id === line.id);
+      const p = productMap.get(line.id);
       return p && p.shippingType === 'free';
     });
     const shipping = allFreeShipping
@@ -379,7 +372,7 @@ class StoreDatabase {
     // (mirrors src/utils/bundleOffer.js). Bundles form from the most
     // expensive qualifying units; a bundle only applies when it is cheaper
     // than the units' normal sum (guards against misconfigured prices).
-    const settings = this.data.settings || {};
+    const settings = await this.getSettings();
     let bundleDiscount = 0;
     const bundleQty = Math.max(2, Math.round(Number(settings.bundleQuantity) || 3));
     const bundlePrice = Number(settings.bundlePrice) || 0;
@@ -413,26 +406,6 @@ class StoreDatabase {
     const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
     const trackingNumber = "SH-2026-" + Math.floor(1000 + Math.random() * 9000);
 
-    // Decrement stock & record audit logs
-    for (const item of processedItems) {
-      const product = this.data.products.find(p => p.id === item.id);
-      if (product) {
-        const prevStock = product.stock;
-        product.stock -= item.quantity;
-
-        this.addInventoryLog({
-          productId: product.id,
-          productName: product.name,
-          sku: product.sku,
-          type: "بيع",
-          change: -item.quantity,
-          previousStock: prevStock,
-          newStock: product.stock,
-          reason: `طلب شراء جديد #${orderId} (${customer.name})`
-        });
-      }
-    }
-
     const order = {
       id: orderId,
       trackingNumber,
@@ -450,41 +423,59 @@ class StoreDatabase {
       createdAt: new Date().toISOString()
     };
 
-    if (!this.data.orders) {
-      this.data.orders = [];
-    }
-    this.data.orders.unshift(order);
-    this.write(this.data);
-
-    // Sync to Cloud Firestore and AWAIT completion so Vercel doesn't freeze the process
-    try {
-      await setDoc('orders', order.id, order);
-      for (const item of processedItems) {
-        const prod = this.data.products.find(p => p.id === item.id);
-        if (prod) {
-          await setDoc('products', prod.id, prod);
-        }
+    // Insert the order first, then decrement stock & record audit logs
+    await unwrap(
+      await supabase.from('orders').insert(order).select().single(),
+      'createOrder:insertOrder'
+    );
+    for (const item of processedItems) {
+      const product = productMap.get(item.id);
+      if (product) {
+        const prevStock = product.stock;
+        const newStock = prevStock - item.quantity;
+        await unwrap(
+          await supabase.from('products').update({ stock: newStock, updatedAt: new Date().toISOString() }).eq('id', product.id),
+          `createOrder:decrementStock(${product.id})`
+        );
+        this.addInventoryLog({
+          productId: product.id,
+          productName: product.name,
+          sku: product.sku,
+          type: "بيع",
+          change: -item.quantity,
+          previousStock: prevStock,
+          newStock,
+          reason: `طلب شراء جديد #${orderId} (${customer.name})`
+        });
       }
-    } catch (err) {
-      console.warn("Firestore order write warning:", err.message);
     }
 
     return order;
   }
 
   async getOrders() {
-    await this.ensureSync();
-    return this.data.orders || [];
+    const rows = await unwrap(
+      await supabase.from('orders').select('*').order('createdAt', { ascending: false }),
+      'getOrders'
+    );
+    return rows || [];
   }
 
   async getOrderById(id) {
-    await this.ensureSync();
-    return (this.data.orders || []).find(o => o.id === id || o.trackingNumber === id);
+    // Guard the or-filter against crafted ids (PostgREST filter syntax)
+    if (!/^[A-Za-z0-9_-]+$/.test(String(id || ''))) return null;
+    const row = await unwrap(
+      await supabase.from('orders').select('*').or(`id.eq.${id},trackingNumber.eq.${id}`).maybeSingle(),
+      'getOrderById'
+    );
+    return row;
   }
 
   async updateOrderStatus(orderId, status, restock = false) {
-    await this.ensureSync();
-    const order = (this.data.orders || []).find(o => o.id === orderId);
+    const order = await unwrap(
+      await supabase.from('orders').select('*').eq('id', orderId).maybeSingle(),
+      'updateOrderStatus:fetch'
+    );
     if (!order) return null;
 
     const oldStatus = order.status;
@@ -493,11 +484,15 @@ class StoreDatabase {
 
     // Restock if cancelled
     if (status.includes("ملغي") && !oldStatus.includes("ملغي") && restock) {
-      for (const item of order.items) {
-        const product = this.data.products.find(p => p.id === item.id);
+      for (const item of order.items || []) {
+        const product = await this.getProductById(item.id);
         if (product) {
           const prevStock = product.stock;
-          product.stock += item.quantity;
+          const newStock = prevStock + item.quantity;
+          await unwrap(
+            await supabase.from('products').update({ stock: newStock, updatedAt: new Date().toISOString() }).eq('id', product.id),
+            `updateOrderStatus:restock(${product.id})`
+          );
           this.addInventoryLog({
             productId: product.id,
             productName: product.name,
@@ -505,30 +500,26 @@ class StoreDatabase {
             type: "توريد",
             change: item.quantity,
             previousStock: prevStock,
-            newStock: product.stock,
+            newStock,
             reason: `إلغاء الطلب وإعادة القطع للمخزون #${order.id}`
           });
-          try {
-            await setDoc('products', product.id, product);
-          } catch (e) {}
         }
       }
     }
 
-    this.write(this.data);
-    try {
-      await setDoc('orders', order.id, order);
-    } catch (e) {
-      console.warn("Firestore updateOrderStatus error:", e.message);
-    }
-    return order;
+    const row = await unwrap(
+      await supabase.from('orders').update({ status: order.status, updatedAt: order.updatedAt }).eq('id', orderId).select().single(),
+      'updateOrderStatus:save'
+    );
+    return row || order;
   }
 
   async getStats() {
-    await this.ensureSync();
-    const products = this.data.products || [];
-    const orders = this.data.orders || [];
-    const logs = this.data.inventoryLogs || [];
+    const [products, orders] = await Promise.all([
+      this.getProducts(),
+      this.getOrders()
+    ]);
+    const logs = this.inventoryLogs || [];
 
     const totalProducts = products.length;
     const lowStockProducts = products.filter(p => p.stock > 0 && p.stock <= p.lowStockThreshold);
@@ -561,108 +552,102 @@ class StoreDatabase {
   }
 
   reset() {
-    const initial = getInitialData();
-    this.write(initial);
-    return initial;
+    // Clears the local inventory audit trail only — Postgres data stays intact
+    // (previously this reset the local cache which Firestore re-synced anyway).
+    this.inventoryLogs = [];
+    this.writeLogs();
+    return {
+      products: [...DEFAULT_PRODUCTS],
+      orders: [],
+      inventoryLogs: [],
+      settings: getDefaultSettings(),
+      categories: getDefaultCategories()
+    };
   }
 
   async getSettings() {
-    await this.ensureSync();
-    if (!this.data.settings) {
-      this.data.settings = {
-        adminPhone: "01000000000",
-        telegramBotToken: "",
-        telegramChatId: "",
-        notifyOnNewOrder: true,
-        enableSoundAlerts: true,
-        heroDiscountPercent: 45,
-        offerPopupEnabled: false,
-        offerPopupText: "خصومات قوية على مجموعة مختارة من المنتجات لفترة محدودة — اطلب الآن قبل نفاد الكمية!",
-        offerPopupImage: "",
-        bundleOfferEnabled: false,
-        bundleProductIds: [],
-        bundlePrice: 0,
-        bundleQuantity: 3,
-        bundleShowInPopup: false
-      };
+    const row = await unwrap(
+      await supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
+      'getSettings'
+    );
+    if (!row) {
+      // Materialize the singleton with defaults so updates can target it
+      try {
+        await supabase.from('settings').insert({ id: 1 }).upsert({ id: 1 }, { onConflict: 'id', ignoreDuplicates: true });
+      } catch (e) {
+        console.warn('Could not seed settings row:', e.message);
+      }
+      return getDefaultSettings();
     }
-    return this.data.settings;
+    return { ...getDefaultSettings(), ...row };
   }
 
   async updateSettings(updates) {
-    await this.ensureSync();
-    const current = this.data.settings || {};
-    this.data.settings = { ...current, ...updates };
-    this.write(this.data);
-    try {
-      await setDoc('settings', 'admin', this.data.settings);
-    } catch (err) {
-      console.warn("Could not save settings to Firestore:", err.message);
-    }
-    return this.data.settings;
+    const current = await this.getSettings();
+    const merged = { ...current, ...updates };
+    const payload = pickColumns(merged, SETTINGS_COLUMNS);
+    const row = await unwrap(
+      await supabase.from('settings').upsert({ id: 1, ...payload }).select().single(),
+      'updateSettings'
+    );
+    return { ...merged, ...(row || {}) };
   }
 
   // --- CATEGORIES (dynamic sections / أقسام) ---
   async getCategories() {
-    await this.ensureSync();
-    if (!Array.isArray(this.data.categories) || (!this.categoriesFromCloud && this.data.categories.length === 0)) {
-      this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
-    }
-    return this.data.categories;
+    const row = await unwrap(
+      await supabase.from('categories').select('*').eq('id', 1).maybeSingle(),
+      'getCategories'
+    );
+    // The row exists — an intentionally empty list must NOT fall back to the
+    // seeded defaults (admin deleted them all)
+    if (row && Array.isArray(row.items)) return row.items;
+    return getDefaultCategories();
   }
 
   async addCategory(name) {
-    await this.ensureSync();
     const trimmed = String(name || '').trim();
     if (!trimmed) {
       throw new Error('يرجى إدخال اسم القسم / الفئة الجديدة.');
     }
-    if (!Array.isArray(this.data.categories) || (!this.categoriesFromCloud && this.data.categories.length === 0)) {
-      this.data.categories = CATEGORIES.filter(c => c !== 'جميع الأقسام');
-    }
-    const exists = this.data.categories.some(c => c.toLowerCase() === trimmed.toLowerCase());
+    const current = await this.getCategories();
+    const exists = current.some(c => c.toLowerCase() === trimmed.toLowerCase());
     if (exists) {
       throw new Error(`القسم / الفئة "${trimmed}" موجود بالفعل.`);
     }
-    this.data.categories.push(trimmed);
-    this.write(this.data);
-    try {
-      await setDoc('categories', 'list', { items: this.data.categories });
-    } catch (err) {
-      console.warn("Could not save categories to Firestore:", err.message);
-    }
+    const items = [...current, trimmed];
+    await unwrap(
+      await supabase.from('categories').upsert({ id: 1, items }),
+      'addCategory'
+    );
     console.log("Category created:", trimmed);
     return trimmed;
   }
 
   async removeCategory(name) {
-    await this.ensureSync();
     const trimmed = String(name || '').trim();
     if (!trimmed || trimmed === 'جميع الأقسام' || trimmed === 'الكل') {
       throw new Error('يرجى اختيار قسم / فئة صالح للحذف.');
     }
-    if (!Array.isArray(this.data.categories)) {
-      this.data.categories = [];
-    }
-    const target = this.data.categories.find(c => c.toLowerCase() === trimmed.toLowerCase());
+    const current = await this.getCategories();
+    const target = current.find(c => c.toLowerCase() === trimmed.toLowerCase());
     if (!target) {
       throw new Error(`القسم / الفئة "${trimmed}" غير موجودة.`);
     }
     // Safety: a category that still has products cannot be removed —
     // otherwise those products would become unreachable via the storefront filters
-    const productCount = this.data.products.filter(
+    const products = await this.getProducts();
+    const productCount = products.filter(
       p => p && String(p.category || '').toLowerCase() === target.toLowerCase()
     ).length;
     if (productCount > 0) {
       throw new Error(`لا يمكن حذف القسم "${target}" لأنه يحتوي على ${productCount} منتج. انقل المنتجات إلى قسم آخر أو احذفها أولاً.`);
     }
-    this.data.categories = this.data.categories.filter(c => c !== target);
-    this.write(this.data);
-    try {
-      await setDoc('categories', 'list', { items: this.data.categories });
-    } catch (err) {
-      console.warn("Could not save categories to Firestore:", err.message);
-    }
+    const items = current.filter(c => c !== target);
+    await unwrap(
+      await supabase.from('categories').upsert({ id: 1, items }),
+      'removeCategory'
+    );
     console.log("Category removed:", target);
     return target;
   }

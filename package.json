@@ -9,14 +9,17 @@
     "server": "node server/index.js",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "cf-dev": "wrangler dev",
+    "deploy:cf": "npm run build && wrangler deploy",
+    "postinstall": "patch-package"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "cors": "^2.8.5",
     "express": "^4.21.1",
-    "firebase": "^13.4.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -26,8 +29,10 @@
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.1.0",
+    "patch-package": "^8.0.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "wrangler": "^4.176.0"
   }
 }
