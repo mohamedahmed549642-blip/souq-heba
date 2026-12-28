@@ -14,8 +14,8 @@ export default function Navbar() {
     navigate
   } = useShop();
 
-  // In-app account login (customers + admin)
-  const { user, isAdminUser, setIsLoginModalOpen, logout } = useAuth();
+  // In-app account login (customers + admin + customer service)
+  const { user, isAdminUser, isCsUser, setIsLoginModalOpen, logout } = useAuth();
 
   const handleLogout = async () => {
     try {
@@ -162,14 +162,16 @@ export default function Navbar() {
             </button>
           ) : (
             <div className="flex items-center gap-1.5">
-              {isAdminUser && (
+              {(isAdminUser || isCsUser) && (
                 <button
                   onClick={() => navigate('/admin')}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md shadow-emerald-600/25 cursor-pointer"
-                  title="فتح لوحة الإدارة"
+                  title={isCsUser && !isAdminUser ? 'فتح إدارة الطلبات' : 'فتح لوحة الإدارة'}
                 >
                   <LayoutDashboard className="w-4 h-4" />
-                  <span className="hidden sm:inline">لوحة الإدارة</span>
+                  <span className="hidden sm:inline">
+                    {isCsUser && !isAdminUser ? 'إدارة الطلبات' : 'لوحة الإدارة'}
+                  </span>
                 </button>
               )}
               <button
