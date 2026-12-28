@@ -12,7 +12,7 @@ import {
   User,
   AlertTriangle
 } from 'lucide-react';
-import { useAuth, ADMIN_EMAIL } from '../context/AuthContext';
+import { useAuth, ADMIN_EMAIL, CS_EMAIL } from '../context/AuthContext';
 import { useShop } from '../context/ShopContext';
 
 export default function LoginModal() {
@@ -64,8 +64,10 @@ export default function LoginModal() {
       const loggedInUser = await login(email, password);
       setIsLoginModalOpen(false);
       resetForm();
-      // Admin account → go straight to the admin dashboard
-      if (loggedInUser && loggedInUser.email && loggedInUser.email.toLowerCase() === ADMIN_EMAIL) {
+      // Admin or customer-service account → go straight to the admin portal
+      // (the CS account lands on the Orders tab automatically)
+      const loginEmail = loggedInUser && loggedInUser.email && loggedInUser.email.toLowerCase();
+      if (loginEmail === ADMIN_EMAIL || loginEmail === CS_EMAIL) {
         navigate('/admin');
       }
     } catch (err) {
@@ -93,8 +95,9 @@ export default function LoginModal() {
       const newUser = await signup(name, email, password);
       setIsLoginModalOpen(false);
       resetForm();
-      // If the admin email signs up, take it to the admin dashboard too
-      if (newUser && newUser.email && newUser.email.toLowerCase() === ADMIN_EMAIL) {
+      // If the admin or CS email signs up, take it to the admin portal too
+      const signupEmail = newUser && newUser.email && newUser.email.toLowerCase();
+      if (signupEmail === ADMIN_EMAIL || signupEmail === CS_EMAIL) {
         navigate('/admin');
       }
     } catch (err) {
@@ -132,15 +135,15 @@ export default function LoginModal() {
                 {user.displayName || 'حسابي'}
               </h3>
               <p className="text-xs text-slate-500 font-mono" dir="ltr">{user.email}</p>
-              {user.email.toLowerCase() === ADMIN_EMAIL && (
+              {(user.email.toLowerCase() === ADMIN_EMAIL || user.email.toLowerCase() === CS_EMAIL) && (
                 <span className="inline-flex items-center gap-1 mt-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black border border-emerald-200">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  حساب الإدارة
+                  {user.email.toLowerCase() === ADMIN_EMAIL ? 'حساب الإدارة' : 'حساب خدمة العملاء'}
                 </span>
               )}
             </div>
 
-            {user.email.toLowerCase() === ADMIN_EMAIL && (
+            {(user.email.toLowerCase() === ADMIN_EMAIL || user.email.toLowerCase() === CS_EMAIL) && (
               <button
                 type="button"
                 onClick={() => {
@@ -150,7 +153,7 @@ export default function LoginModal() {
                 className="w-full py-3 mb-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm rounded-xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>فتح لوحة الإدارة</span>
+                <span>{user.email.toLowerCase() === ADMIN_EMAIL ? 'فتح لوحة الإدارة' : 'فتح إدارة الطلبات'}</span>
               </button>
             )}
 
