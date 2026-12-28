@@ -44,11 +44,22 @@ export default function AdminPortal() {
     user: authUser,
     authLoading,
     isAdminUser,
+    isCsUser,
     setIsLoginModalOpen,
     logout: authLogout
   } = useAuth();
 
+  // Customer-service account: portal access limited to the Orders tab only
+  const isCsOnly = isCsUser && !isAdminUser;
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  // Keep customer-service accounts locked on the Orders tab
+  useEffect(() => {
+    if (isCsOnly && currentAdminTab !== 'orders') {
+      setCurrentAdminTab('orders');
+    }
+  }, [isCsOnly, currentAdminTab, setCurrentAdminTab]);
 
   // Progressive Web App (PWA) Install Prompt States
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -204,9 +215,15 @@ export default function AdminPortal() {
               <div>
                 <h1 className="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-1.5">
                   <span>سوق هبة</span>
-                  <span className="text-[10px] bg-orange-500 text-white px-1.5 py-0.5 rounded font-black">ADMIN</span>
+                  {isCsOnly ? (
+                    <span className="text-[10px] bg-sky-500 text-white px-1.5 py-0.5 rounded font-black">CS</span>
+                  ) : (
+                    <span className="text-[10px] bg-orange-500 text-white px-1.5 py-0.5 rounded font-black">ADMIN</span>
+                  )}
                 </h1>
-                <p className="text-[11px] text-slate-400 font-medium">لوحة الإدارة المركزية • المخزون، الطلبات وإشعارات الموبايل</p>
+                <p className="text-[11px] text-slate-400 font-medium">
+                  {isCsOnly ? 'خدمة العملاء • إدارة الطلبات' : 'لوحة الإدارة المركزية • المخزون، الطلبات وإشعارات الموبايل'}
+                </p>
               </div>
             </div>
           </div>
@@ -236,16 +253,18 @@ export default function AdminPortal() {
               <span className="hidden md:inline">مزامنة سحابية</span>
             </button>
 
-            <button
-              onClick={() => {
-                setCurrentAdminTab('products');
-                setIsAddModalOpen(true);
-              }}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إضافة منتج جديد</span>
-            </button>
+            {!isCsOnly && (
+              <button
+                onClick={() => {
+                  setCurrentAdminTab('products');
+                  setIsAddModalOpen(true);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>إضافة منتج جديد</span>
+              </button>
+            )}
 
             <button
               onClick={handleAdminLogout}
@@ -260,46 +279,52 @@ export default function AdminPortal() {
 
         {/* أشرطة التبويب لسطح المكتب والموبايل */}
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 flex overflow-x-auto gap-1.5 sm:gap-2 border-t border-slate-800/80 pt-1.5 pb-1.5 scrollbar-none touch-pan-x">
-          <button
-            onClick={() => setCurrentAdminTab('dashboard')}
-            className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
-              currentAdminTab === 'dashboard'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>المؤشرات العامة</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('dashboard')}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
+                currentAdminTab === 'dashboard'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>المؤشرات العامة</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setCurrentAdminTab('inventory')}
-            className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
-              currentAdminTab === 'inventory'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Boxes className="w-4 h-4" />
-            <span>المخزون والواردات</span>
-            {stockAlertsCount > 0 && (
-              <span className="bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.2 rounded-full font-black animate-pulse">
-                {stockAlertsCount}
-              </span>
-            )}
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('inventory')}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
+                currentAdminTab === 'inventory'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Boxes className="w-4 h-4" />
+              <span>المخزون والواردات</span>
+              {stockAlertsCount > 0 && (
+                <span className="bg-amber-500 text-slate-950 text-[10px] px-1.5 py-0.2 rounded-full font-black animate-pulse">
+                  {stockAlertsCount}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            onClick={() => setCurrentAdminTab('products')}
-            className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
-              currentAdminTab === 'products'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>كتالوج المنتجات</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('products')}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
+                currentAdminTab === 'products'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>كتالوج المنتجات</span>
+            </button>
+          )}
 
           <button
             onClick={() => setCurrentAdminTab('orders')}
@@ -318,23 +343,25 @@ export default function AdminPortal() {
             )}
           </button>
 
-          <button
-            onClick={() => setCurrentAdminTab('notifications')}
-            className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
-              currentAdminTab === 'notifications'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            <Bell className="w-4 h-4 text-amber-300 animate-pulse" />
-            <span>تنبيهات الموبايل وتيليجرام</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('notifications')}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${
+                currentAdminTab === 'notifications'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <Bell className="w-4 h-4 text-amber-300 animate-pulse" />
+              <span>تنبيهات الموبايل وتيليجرام</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* الحاوية الرئيسية للوحة الإدارة */}
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
-        {currentAdminTab === 'dashboard' && (
+        {!isCsOnly && currentAdminTab === 'dashboard' && (
           <AdminDashboard
             onTabChange={setCurrentAdminTab}
             onOpenAddProduct={() => {
@@ -344,11 +371,11 @@ export default function AdminPortal() {
           />
         )}
 
-        {currentAdminTab === 'inventory' && (
+        {!isCsOnly && currentAdminTab === 'inventory' && (
           <AdminInventory />
         )}
 
-        {currentAdminTab === 'products' && (
+        {!isCsOnly && currentAdminTab === 'products' && (
           <AdminProducts
             isAddModalOpen={isAddModalOpen}
             setIsAddModalOpen={setIsAddModalOpen}
@@ -359,7 +386,7 @@ export default function AdminPortal() {
           <AdminOrders />
         )}
 
-        {currentAdminTab === 'notifications' && (
+        {!isCsOnly && currentAdminTab === 'notifications' && (
           <AdminNotificationSettings />
         )}
       </main>
@@ -370,36 +397,42 @@ export default function AdminPortal() {
         dir="rtl"
         aria-label="شريط تحكم المشرف للهاتف"
       >
-        <div className="grid grid-cols-5 items-center text-center">
-          <button
-            onClick={() => setCurrentAdminTab('dashboard')}
-            className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
-              currentAdminTab === 'dashboard' ? 'text-emerald-400 font-bold' : 'text-slate-400'
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4 mb-0.5" />
-            <span className="text-[9px]">المؤشرات</span>
-          </button>
+        <div className={`grid ${isCsOnly ? 'grid-cols-1' : 'grid-cols-5'} items-center text-center`}>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('dashboard')}
+              className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
+                currentAdminTab === 'dashboard' ? 'text-emerald-400 font-bold' : 'text-slate-400'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 mb-0.5" />
+              <span className="text-[9px]">المؤشرات</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setCurrentAdminTab('inventory')}
-            className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
-              currentAdminTab === 'inventory' ? 'text-emerald-400 font-bold' : 'text-slate-400'
-            }`}
-          >
-            <Boxes className="w-4 h-4 mb-0.5" />
-            <span className="text-[9px]">المخزون</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('inventory')}
+              className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
+                currentAdminTab === 'inventory' ? 'text-emerald-400 font-bold' : 'text-slate-400'
+              }`}
+            >
+              <Boxes className="w-4 h-4 mb-0.5" />
+              <span className="text-[9px]">المخزون</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setCurrentAdminTab('products')}
-            className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
-              currentAdminTab === 'products' ? 'text-emerald-400 font-bold' : 'text-slate-400'
-            }`}
-          >
-            <Package className="w-4 h-4 mb-0.5" />
-            <span className="text-[9px]">المنتجات</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('products')}
+              className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
+                currentAdminTab === 'products' ? 'text-emerald-400 font-bold' : 'text-slate-400'
+              }`}
+            >
+              <Package className="w-4 h-4 mb-0.5" />
+              <span className="text-[9px]">المنتجات</span>
+            </button>
+          )}
 
           <button
             onClick={() => setCurrentAdminTab('orders')}
@@ -416,15 +449,17 @@ export default function AdminPortal() {
             <span className="text-[9px]">الطلبات</span>
           </button>
 
-          <button
-            onClick={() => setCurrentAdminTab('notifications')}
-            className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
-              currentAdminTab === 'notifications' ? 'text-emerald-400 font-bold' : 'text-slate-400'
-            }`}
-          >
-            <Bell className="w-4 h-4 mb-0.5 text-amber-300" />
-            <span className="text-[9px]">الإشعارات</span>
-          </button>
+          {!isCsOnly && (
+            <button
+              onClick={() => setCurrentAdminTab('notifications')}
+              className={`flex flex-col items-center justify-center py-1 transition cursor-pointer ${
+                currentAdminTab === 'notifications' ? 'text-emerald-400 font-bold' : 'text-slate-400'
+              }`}
+            >
+              <Bell className="w-4 h-4 mb-0.5 text-amber-300" />
+              <span className="text-[9px]">الإشعارات</span>
+            </button>
+          )}
         </div>
       </nav>
 

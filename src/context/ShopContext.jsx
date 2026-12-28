@@ -88,9 +88,10 @@ export function ShopProvider({ children }) {
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
 
   // Admin authentication comes from the in-app account login (AuthContext):
-  // the admin is whoever is signed in with the admin email account
-  const { isAdminUser } = useAuth();
-  const isAdminAuthenticated = isAdminUser;
+  // the admin is whoever is signed in with the admin email account,
+  // and the customer-service account also gets portal access (Orders tab only)
+  const { isAdminUser, isCsUser } = useAuth();
+  const isAdminAuthenticated = isAdminUser || isCsUser;
   const [currentAdminTab, setCurrentAdminTab] = useState('dashboard'); // 'dashboard' | 'inventory' | 'products' | 'orders'
   const [selectedProductForModal, setSelectedProductForModal] = useState(null);
 

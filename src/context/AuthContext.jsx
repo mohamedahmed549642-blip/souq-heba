@@ -3,6 +3,8 @@ import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 // The account that gets admin access (override with VITE_ADMIN_EMAIL at build time)
 export const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL || 'admin@souqheba.com').toLowerCase();
+// Customer-service account: admin portal access restricted to the Orders tab
+export const CS_EMAIL = (import.meta.env.VITE_CS_EMAIL || 'cs@souqheba.com').toLowerCase();
 
 const AuthContext = createContext(null);
 
@@ -37,6 +39,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const isAdminUser = Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
+  const isCsUser = Boolean(user && user.email && user.email.toLowerCase() === CS_EMAIL);
+  // Which staff role this signed-in account carries: 'admin' | 'cs' | null
+  const userRole = isAdminUser ? 'admin' : (isCsUser ? 'cs' : null);
 
   // Translate Supabase auth errors to Arabic messages
   const getAuthErrorMessage = (err) => {
@@ -102,6 +107,8 @@ export function AuthProvider({ children }) {
         user,
         authLoading,
         isAdminUser,
+        isCsUser,
+        userRole,
         isLoginModalOpen,
         setIsLoginModalOpen,
         login,
