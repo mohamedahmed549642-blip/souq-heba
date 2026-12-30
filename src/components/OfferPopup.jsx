@@ -6,7 +6,7 @@ import { formatCurrency } from '../utils/format';
 // Admin-toggled offer announcement popup for the storefront.
 // Shows on every page load (refresh), only after the page is ready
 // (never on top of the loading splash).
-export default function OfferPopup() {
+export default function OfferPopup({ onDismiss: close }) {
   const { offerPopup, bundleOffer, showDeals, loading, products } = useShop();
   const [visible, setVisible] = useState(false);
 
@@ -21,7 +21,6 @@ export default function OfferPopup() {
 
   if (!visible) return null;
 
-  const close = () => setVisible(false);
   const goDeals = () => {
     close();
     showDeals();

@@ -15,6 +15,7 @@ import LoadingScreen from './components/LoadingScreen';
 import OfferPopup from './components/OfferPopup';
 
 function ShopContent() {
+  const [offerDismissed, setOfferDismissed] = React.useState(false);
   const { isAdminRoute, currentPath, selectedProductForModal, loading, setSelectedProductForModal } = useShop();
 
   // Admin Route (/admin) — gated by the in-app admin account login
@@ -34,8 +35,10 @@ function ShopContent() {
       {/* Smart loading splash — covers the page until products render (first visit) */}
       <LoadingScreen />
 
-      {/* Admin-toggled offer announcement popup (once per session) */}
-      {!currentPath.startsWith('/product/') && <OfferPopup />}
+      {/* Admin-toggled offer announcement popup (once per page load) */}
+      {!offerDismissed && !currentPath.startsWith('/product/') && (
+        <OfferPopup onDismiss={() => setOfferDismissed(true)} />
+      )}
 
       <Navbar />
 
