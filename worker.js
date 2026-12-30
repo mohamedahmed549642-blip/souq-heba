@@ -25,4 +25,16 @@ if (env.TELEGRAM_CHAT_ID) process.env.TELEGRAM_CHAT_ID = env.TELEGRAM_CHAT_ID;
 await import("./server/index.js");
 
 // Route incoming Worker requests to the Express server on the virtual port.
-export default httpServerHandler({ port: WORKER_PORT });
+const api = httpServerHandler({ port: WORKER_PORT });
+const { db } = await import('./server/db.js');
+const { productPage } = await import('./server/productPage.js');
+
+export default {
+  fetch(request, bindings, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/product/') && ['GET', 'HEAD'].includes(request.method)) {
+      return productPage(url, bindings.ASSETS, id => db.getProductById(id));
+    }
+    return api.fetch(request, bindings, ctx);
+  }
+};

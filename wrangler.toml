@@ -12,7 +12,8 @@ compatibility_flags = ["nodejs_compat_v2", "enable_nodejs_http_server_modules"]
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/product/*"]
 
 # Non-secret config. The service-role key is a SECRET, set once with:
 #   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY

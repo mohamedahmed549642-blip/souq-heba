@@ -15,7 +15,7 @@ import LoadingScreen from './components/LoadingScreen';
 import OfferPopup from './components/OfferPopup';
 
 function ShopContent() {
-  const { isAdminRoute } = useShop();
+  const { isAdminRoute, currentPath, selectedProductForModal, loading, setSelectedProductForModal } = useShop();
 
   // Admin Route (/admin) — gated by the in-app admin account login
   if (isAdminRoute) {
@@ -35,7 +35,7 @@ function ShopContent() {
       <LoadingScreen />
 
       {/* Admin-toggled offer announcement popup (once per session) */}
-      <OfferPopup />
+      {!currentPath.startsWith('/product/') && <OfferPopup />}
 
       <Navbar />
 
@@ -49,7 +49,13 @@ function ShopContent() {
       <FloatingWhatsApp />
 
       {/* Global Customer Modals */}
-      <ProductModal />
+      {selectedProductForModal && <ProductModal key={selectedProductForModal.id} />}
+      {!loading && currentPath.startsWith('/product/') && !selectedProductForModal && (
+        <div role="alert" className="fixed inset-x-0 bottom-0 z-[200] bg-white p-5 shadow-xl text-center">
+          تعذر عرض المنتج
+          <button className="mx-4 text-orange-700 font-bold" onClick={() => setSelectedProductForModal(null)}>العودة للمتجر</button>
+        </div>
+      )}
       <CartDrawer />
       <CheckoutModal />
       <LoginModal />

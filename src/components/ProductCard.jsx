@@ -3,6 +3,8 @@ import { ShoppingBag, Eye, AlertCircle, CheckCircle2, XCircle, Check, Trash2, Pl
 import { useShop } from '../context/ShopContext';
 import { formatCurrency } from '../utils/format';
 
+import { productPath } from '../utils/productRoute';
+
 export default function ProductCard({ product }) {
   const { addToCart, updateCartQuantity, removeFromCart, setSelectedProductForModal, cart, bundleOffer } = useShop();
 
@@ -123,11 +125,16 @@ export default function ProductCard({ product }) {
 
         {/* اسم المنتج */}
         <h3
-          onClick={() => setSelectedProductForModal(product)}
           className="font-bold text-slate-900 text-xs sm:text-sm hover:text-orange-600 transition line-clamp-2 min-h-[2rem] sm:min-h-0 cursor-pointer mb-1 leading-snug"
           title={product.name}
         >
-          {product.name}
+          <a href={productPath(product.id) + window.location.search} onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            setSelectedProductForModal(product);
+          }}>
+            {product.name}
+          </a>
         </h3>
 
 

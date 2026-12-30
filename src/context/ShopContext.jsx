@@ -6,6 +6,8 @@ import {
 } from '../utils/notifications';
 import { useAuth } from './AuthContext';
 
+import { productPath, productId } from '../utils/productRoute';
+
 const ShopContext = createContext();
 
 export function ShopProvider({ children }) {
@@ -69,9 +71,26 @@ export function ShopProvider({ children }) {
 
   const isAdminRoute = currentPath.startsWith('/admin');
 
+  const id = productId(currentPath);
+  const selectedProductForModal = id && products.find(p => String(p.id) === id);
+  const setSelectedProductForModal = (product) => {
+    const { search, hash } = window.location;
+    if (product) {
+      history.pushState({ fromStore: true }, '', productPath(product.id) + search);
+    } else if (history.state?.fromStore) {
+      history.back();
+      return;
+    } else {
+      history.replaceState(null, '', '/' + search + hash);
+    }
+    setCurrentPath(window.location.pathname);
+  };
+
   // Sync PWA page title and apple-mobile-web-app-title dynamically
   useEffect(() => {
-    if (isAdminRoute) {
+    if (selectedProductForModal) {
+      document.title = selectedProductForModal.name + ' | Souq Heba';
+    } else if (isAdminRoute) {
       document.title = 'إدارة سوق هبة | لوحة التحكم';
       const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
       if (appleTitle) appleTitle.setAttribute('content', 'إدارة هبة');
@@ -80,7 +99,7 @@ export function ShopProvider({ children }) {
       const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
       if (appleTitle) appleTitle.setAttribute('content', 'سوق هبة');
     }
-  }, [isAdminRoute]);
+  }, [isAdminRoute, selectedProductForModal]);
 
   // Modals & Panels
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -93,7 +112,7 @@ export function ShopProvider({ children }) {
   const { isAdminUser, isCsUser } = useAuth();
   const isAdminAuthenticated = isAdminUser || isCsUser;
   const [currentAdminTab, setCurrentAdminTab] = useState('dashboard'); // 'dashboard' | 'inventory' | 'products' | 'orders'
-  const [selectedProductForModal, setSelectedProductForModal] = useState(null);
+
 
   // Real-Time Mobile & Push Notifications State
   const [adminSettings, setAdminSettings] = useState(() => {
