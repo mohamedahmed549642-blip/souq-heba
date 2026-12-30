@@ -13,6 +13,18 @@ export default function ProductModal() {
     cart
   } = useShop();
 
+  // Keep the storefront at its current offset until this route unmounts.
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    const { overflow, scrollbarGutter } = root.style;
+    if (window.innerWidth > root.clientWidth) root.style.scrollbarGutter = 'stable';
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = overflow;
+      root.style.scrollbarGutter = scrollbarGutter;
+    };
+  }, []);
+
   const [quantity, setQuantity] = useState(1);
   // Multi-photo gallery: currently shown photo + full-size viewer state
   const [activeImage, setActiveImage] = useState('');
@@ -67,7 +79,7 @@ export default function ProductModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-3xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col md:flex-row max-h-[92vh] supports-[height:1dvh]:max-h-[92dvh]"
+        className="relative w-full max-w-3xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden [@media(max-height:520px)]:overflow-y-auto overscroll-y-contain border border-slate-100 flex flex-col md:flex-row max-h-[92vh] supports-[height:1dvh]:max-h-[92dvh]"
       >
         {/* زر الإغلاق */}
         <button
@@ -126,7 +138,7 @@ export default function ProductModal() {
         </div>
 
         {/* تفاصيل المنتج */}
-        <div className="md:w-1/2 p-4 sm:p-8 flex flex-col overflow-y-auto text-right min-h-0 flex-1 md:flex-none">
+        <div className="md:w-1/2 p-4 sm:p-8 flex flex-col overflow-y-auto overscroll-y-contain text-right min-h-0 flex-1 md:flex-none [@media(max-height:520px)]:flex-none [@media(max-height:520px)]:overflow-visible">
           {/* القسم */}
           <div className="flex items-center text-xs text-slate-500 mb-2">
             <span className="bg-orange-50 text-orange-900 border border-orange-200/80 font-bold px-2.5 py-1 rounded-lg">
