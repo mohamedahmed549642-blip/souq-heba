@@ -21,9 +21,6 @@
     fbq('init', '1178640761630673');
     fbq('track', 'PageView');
     </script>
-    <noscript><img height="1" width="1" style="display:none"
-    src="https://www.facebook.com/tr?id=1178640761630673&ev=PageView&noscript=1"
-    /></noscript>
     <!-- End Meta Pixel Code -->
     
     <!-- Progressive Web App (PWA) Tags -->
@@ -99,6 +96,10 @@
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-orange-500 selection:text-white font-arabic">
     <div id="root">
+      <!-- Meta Pixel noscript fallback (img not allowed in head) -->
+      <noscript><img height="1" width="1" style="display:none"
+      src="https://www.facebook.com/tr?id=1178640761630673&ev=PageView&noscript=1"
+      /></noscript>
       <div id="app-splash" dir="rtl">
         <img class="splash-logo" src="/logo.png" alt="سوق هبة" />
         <h1 class="splash-title">سوق <span>هبة</span></h1>
